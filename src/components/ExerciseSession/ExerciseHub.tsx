@@ -28,7 +28,7 @@ interface Props {
 
 export type ExerciseTab = 'b1' | 'b2' | 'b3' | 'b4' | 'b5' | 'b6' | 'solutions';
 
-const CATEGORY_ICONS: Record<ExamSetCategoryId, string> = { monophthong: '🔤', diphthong: '🔀', mixed: '🎲' };
+const CATEGORY_ICONS: Record<ExamSetCategoryId, string> = { monophthong: '🔤', diphthong: '🔀', consonant: '🗣️', mixed: '🎲' };
 
 // Emoji cho 15 bộ âm đơn (bộ âm đôi dùng trường `icon` trong dữ liệu)
 const SET_ICONS: Record<number, string> = {
@@ -106,7 +106,14 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
 
   const houseCount = currentSet.exercise3a.houses.length + currentSet.exercise3b.houses.length;
   const soundKind =
-    categoryId === 'diphthong' ? 'nguyên âm đôi' : categoryId === 'mixed' ? 'âm đơn & đôi' : 'nguyên âm đơn';
+    categoryId === 'diphthong'
+      ? 'nguyên âm đôi'
+      : categoryId === 'consonant'
+        ? 'phụ âm'
+        : categoryId === 'mixed'
+          ? 'âm đơn & đôi'
+          : 'nguyên âm đơn';
+  const soundLabel = categoryId === 'consonant' ? 'phụ âm' : 'nguyên âm';
 
   const exerciseNavItems = [
     {
@@ -165,7 +172,7 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
                 Phòng Luyện Thi {totalSets} Bộ Đề Chuẩn IPA
               </span>
               <span className="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-amber-200">
-                Âm Đơn • Âm Đôi • Đề Tổng Hợp • Kèm Lời Giải 100%
+                Âm Đơn • Âm Đôi • Phụ Âm • Đề Tổng Hợp • Kèm Lời Giải 100%
               </span>
               <span className="bg-purple-100 text-purple-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-purple-200">
                 Chuẩn 44 Âm IPA
@@ -399,6 +406,7 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
         )}
         {activeExercise === 'b2' && (
           <Exercise2Section 
+            soundLabel={soundLabel}
             key={currentSet.id} 
             words={currentSet.exercise2Words} 
             symbols={currentSet.exercise2Symbols} 
@@ -417,6 +425,7 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
         )}
         {activeExercise === 'b4' && (
           <Exercise4Section 
+            soundLabel={soundLabel}
             key={currentSet.id} 
             questions={currentSet.exercise4} 
             examSetTitle={currentSet.title}
@@ -425,6 +434,7 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
         )}
         {activeExercise === 'b5' && (
           <Exercise5Section 
+            soundLabel={soundLabel}
             key={currentSet.id} 
             questions={currentSet.exercise5} 
             examSetTitle={currentSet.title}
@@ -433,6 +443,7 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
         )}
         {activeExercise === 'b6' && (
           <Exercise6Section 
+            soundLabel={soundLabel}
             key={currentSet.id} 
             questions={currentSet.exercise6} 
             examSetTitle={currentSet.title}

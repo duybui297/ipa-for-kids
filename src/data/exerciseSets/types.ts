@@ -57,6 +57,8 @@ export interface Exercise4Question {
 
 export interface Exercise5Question {
   id: number;
+  /** Vị trí âm cần xét (bộ phụ âm): 'âm đầu' | 'âm cuối' | 'có trong từ'. */
+  position?: string;
   words: {
     letter: 'A' | 'B' | 'C' | 'D';
     word: string;
@@ -70,6 +72,8 @@ export interface Exercise5Question {
 
 export interface Exercise6Question {
   id: number;
+  /** Vị trí âm cần xét (bộ phụ âm): 'âm đầu' | 'âm cuối' | 'có trong từ'. */
+  position?: string;
   spokenWord: string;
   wordMeaning: string;
   fullIpa: string;

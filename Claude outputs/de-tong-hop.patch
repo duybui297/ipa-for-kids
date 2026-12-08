@@ -1,0 +1,510 @@
+From f5f285017313771288959dfe7f54d44d77b7fce5 Mon Sep 17 00:00:00 2001
+From: Duy Bui <duybui@everfit.io>
+Date: Sat, 21 Nov 2026 04:47:32 +0000
+Subject: [PATCH] =?UTF-8?q?Th=C3=AAm=2010=20=C4=91=E1=BB=81=20t=E1=BB=95ng?=
+ =?UTF-8?q?=20h=E1=BB=A3p=20tr=E1=BB=99n=20nguy=C3=AAn=20=C3=A2m=20=C4=91?=
+ =?UTF-8?q?=C6=A1n=20v=C3=A0=20=C3=A2m=20=C4=91=C3=B4i?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- data/exerciseSets/mixed.ts: sinh đề từ câu hỏi có sẵn, xáo trộn có hạt giống cố định, chuẩn hoá ':' -> 'ː'
+- Phòng Bài Tập có thêm nhóm 'Đề tổng hợp'
+- Test cho đề tổng hợp (ổn định, đủ cả âm đơn và âm đôi trong mỗi bài)
+---
+ HANDOFF.md                                    |  15 +-
+ .../ExerciseSession/ExerciseHub.tsx           |   9 +-
+ src/data/exerciseSets/index.ts                |  17 +-
+ src/data/exerciseSets/mixed.test.ts           |  56 ++++
+ src/data/exerciseSets/mixed.ts                | 270 ++++++++++++++++++
+ 5 files changed, 357 insertions(+), 10 deletions(-)
+ create mode 100644 src/data/exerciseSets/mixed.test.ts
+ create mode 100644 src/data/exerciseSets/mixed.ts
+
+diff --git a/HANDOFF.md b/HANDOFF.md
+index 78add1b..9309b59 100644
+--- a/HANDOFF.md
++++ b/HANDOFF.md
+@@ -1,7 +1,7 @@
+ # Handoff: IPA Kids Galaxy
+ 
+ Ứng dụng web giúp học sinh tiểu học (khoảng lớp 3) học phát âm tiếng Anh qua bảng 44 âm IPA, các cặp âm dễ nhầm,
+-mini-game và **29 bộ đề luyện tập** có chấm điểm tự động. Giao diện tiếng Việt, mascot hoạt hình, thưởng sao và huy hiệu.
++mini-game và **39 bộ đề luyện tập** (15 âm đơn, 14 âm đôi, 10 đề tổng hợp) có chấm điểm tự động. Giao diện tiếng Việt, mascot hoạt hình, thưởng sao và huy hiệu.
+ 
+ - Repo: `duybui297/ipa-for-kids`
+ - Chạy tại: `https://www.ethanbui.net/products/ipa-for-kids` (cấu hình triển khai xem `DEPLOY.md`, không lặp lại ở đây)
+@@ -13,7 +13,7 @@ mini-game và **29 bộ đề luyện tập** có chấm điểm tự động. G
+ ```bash
+ npm install
+ npm run dev     # http://localhost:3000/products/ipa-for-kids/
+-npm test        # unit test + kiểm tra tính nhất quán dữ liệu 29 bộ đề
++npm test        # unit test + kiểm tra tính nhất quán dữ liệu tất cả bộ đề
+ npm run lint    # tsc --noEmit
+ npm run build
+ ```
+@@ -27,7 +27,7 @@ Trước khi merge, chạy đủ `npm test` và `npm run lint`. Test dữ liệu
+ | --- | --- | --- |
+ | Bảng 44 Âm IPA | `components/IPAChart/IPAExplorer.tsx`, `MouthLab/MouthVisualizer.tsx` | Dữ liệu âm: `data/ipaData.ts` |
+ | Phân Biệt Cặp Âm | `components/ConfusingPairs/ConfusingPairsHub.tsx` | 11 cặp, `data/confusingPairsData.ts` |
+-| Phòng Bài Tập | `components/ExerciseSession/*` | 15 bộ âm đơn + 14 bộ âm đôi, 6 bài/bộ |
++| Phòng Bài Tập | `components/ExerciseSession/*` | 15 bộ âm đơn + 14 bộ âm đôi + 10 đề tổng hợp, 6 bài/bộ |
+ | Thám Tử Âm Cuối | `components/Games/FinalSoundDetective.tsx` | `FINAL_SOUND_QUESTIONS` trong `ipaData.ts` |
+ | Ninja Chặn Hơi | `components/Games/StopSoundNinja.tsx` | 4 từ, `STOP_SOUND_QUESTIONS` |
+ | Studio Thu Âm | `components/PracticeStudio/VoiceStudio.tsx` | MediaRecorder; không chấm phát âm |
+@@ -43,13 +43,19 @@ src/data/exerciseSets/
+   types.ts                 # PracticeExamSet và kiểu của 6 bài
+   set1.ts … set15.ts       # 15 bộ nguyên âm đơn (id 1–15)
+   diphthong/dset1.ts … 14  # 14 bộ nguyên âm đôi (id 101–114)
++  mixed.ts                 # sinh 10 đề tổng hợp (id 201–210) bằng cách trộn câu hỏi của 2 nhóm trên
+   index.ts                 # EXAM_SET_CATEGORIES, PRACTICE_EXAM_SETS (tất cả), getPracticeSetById, getCategoryOfSet
+   exerciseSets.test.ts     # kiểm tra tính nhất quán, chạy trên mọi bộ
+ ```
+ 
+ - 6 dạng bài: (1) nghe và khoanh A/B, (2) nối ký hiệu với từ, (3a/3b) xếp từ vào "ngôi nhà" âm,
+   (4) điền ký hiệu còn thiếu, (5) tìm từ khác âm, (6) nghe và chọn ký hiệu.
+-- `ExerciseHub.tsx` có nút chọn nhóm **Nguyên âm đơn / Nguyên âm đôi**. Số thứ tự "Bộ 01…" hiển thị theo vị trí
++- **Đề tổng hợp** không có file dữ liệu riêng: `mixed.ts` lấy câu hỏi có sẵn của bộ âm đơn và âm đôi
++  (mỗi bài khoảng nửa âm đơn, nửa âm đôi) rồi xáo trộn bằng bộ số ngẫu nhiên có hạt giống cố định, nên đề luôn
++  giống nhau giữa các lần mở app. Câu hỏi không lặp giữa các đề cho tới khi dùng hết kho. Phiên âm được chuẩn hoá
++  ":" → "ː". Sửa hoặc thêm câu ở bộ âm đơn/âm đôi sẽ làm nội dung đề tổng hợp thay đổi theo (điểm cao nhất cũ
++  của đề tổng hợp vẫn giữ theo id). Đổi `SEED` hoặc `MIXED_SET_COUNT` trong `mixed.ts` để có bộ đề khác.
++- `ExerciseHub.tsx` có nút chọn nhóm **Nguyên âm đơn / Nguyên âm đôi / Đề tổng hợp**. Số thứ tự "Bộ 01…" hiển thị theo vị trí
+   trong nhóm, **không** theo `id`. `id` phải duy nhất trên toàn bộ vì được dùng làm key lưu điểm.
+ - Số câu, số ký hiệu, số nhà trong giao diện đều lấy từ dữ liệu, không ghi cứng. Bộ âm đôi có Bài 2 chỉ 7–8 ký hiệu
+   và Bài 3b có lúc chỉ 3 nhà.
+@@ -89,6 +95,7 @@ Chấm điểm: `utils/exerciseScoring.ts`. Mỗi câu đúng được 2 sao. C
+ 2. **Subpath và đồng bộ tiến độ** (`f783457`, `13fece7`): app phục vụ dưới `/products/ipa-for-kids/`,
+    thêm đăng nhập phụ huynh và đồng bộ Supabase.
+ 3. **14 bộ đề nguyên âm đôi** (`a20e00f`): thêm nhóm âm đôi, bỏ các số lượng ghi cứng trong giao diện.
++4. **10 đề tổng hợp**: trộn câu hỏi âm đơn và âm đôi (`data/exerciseSets/mixed.ts`).
+ 
+ ## 6. Việc còn mở / cần quyết định
+ 
+diff --git a/src/components/ExerciseSession/ExerciseHub.tsx b/src/components/ExerciseSession/ExerciseHub.tsx
+index 3ca8438..def2676 100644
+--- a/src/components/ExerciseSession/ExerciseHub.tsx
++++ b/src/components/ExerciseSession/ExerciseHub.tsx
+@@ -28,6 +28,8 @@ interface Props {
+ 
+ export type ExerciseTab = 'b1' | 'b2' | 'b3' | 'b4' | 'b5' | 'b6' | 'solutions';
+ 
++const CATEGORY_ICONS: Record<ExamSetCategoryId, string> = { monophthong: '🔤', diphthong: '🔀', mixed: '🎲' };
++
+ // Emoji cho 15 bộ âm đơn (bộ âm đôi dùng trường `icon` trong dữ liệu)
+ const SET_ICONS: Record<number, string> = {
+   1: '🐶',
+@@ -103,7 +105,8 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
+   };
+ 
+   const houseCount = currentSet.exercise3a.houses.length + currentSet.exercise3b.houses.length;
+-  const soundKind = categoryId === 'diphthong' ? 'nguyên âm đôi' : 'nguyên âm đơn';
++  const soundKind =
++    categoryId === 'diphthong' ? 'nguyên âm đôi' : categoryId === 'mixed' ? 'âm đơn & đôi' : 'nguyên âm đơn';
+ 
+   const exerciseNavItems = [
+     {
+@@ -162,7 +165,7 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
+                 Phòng Luyện Thi {totalSets} Bộ Đề Chuẩn IPA
+               </span>
+               <span className="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-amber-200">
+-                Âm Đơn & Âm Đôi • Kèm Lời Giải 100%
++                Âm Đơn • Âm Đôi • Đề Tổng Hợp • Kèm Lời Giải 100%
+               </span>
+               <span className="bg-purple-100 text-purple-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-purple-200">
+                 Chuẩn 44 Âm IPA
+@@ -213,7 +216,7 @@ export const ExerciseHub: React.FC<Props> = ({ mascotId, onEarnStars, bestStars,
+                     : 'bg-white border-indigo-200 text-indigo-800 hover:bg-indigo-50'
+                 }`}
+               >
+-                <span>{c.id === 'diphthong' ? '🔀' : '🔤'}</span>
++                <span>{CATEGORY_ICONS[c.id]}</span>
+                 {c.label}
+                 <span className={`text-[10px] px-2 py-0.5 rounded-full ${isActive ? 'bg-white/20' : 'bg-indigo-100'}`}>
+                   {c.sets.length} bộ
+diff --git a/src/data/exerciseSets/index.ts b/src/data/exerciseSets/index.ts
+index ddc4de5..bcde95e 100644
+--- a/src/data/exerciseSets/index.ts
++++ b/src/data/exerciseSets/index.ts
+@@ -15,6 +15,7 @@ import { SET_13 } from './set13';
+ import { SET_14 } from './set14';
+ import { SET_15 } from './set15';
+ import { DIPHTHONG_EXAM_SETS } from './diphthong';
++import { buildMixedSets } from './mixed';
+ 
+ export * from './types';
+ 
+@@ -39,7 +40,10 @@ export const MONOPHTHONG_EXAM_SETS: PracticeExamSet[] = [
+ 
+ export { DIPHTHONG_EXAM_SETS };
+ 
+-export type ExamSetCategoryId = 'monophthong' | 'diphthong';
++/** Đề tổng hợp: trộn câu hỏi từ bộ âm đơn và âm đôi (id 201+). */
++export const MIXED_EXAM_SETS: PracticeExamSet[] = buildMixedSets(MONOPHTHONG_EXAM_SETS, DIPHTHONG_EXAM_SETS);
++
++export type ExamSetCategoryId = 'monophthong' | 'diphthong' | 'mixed';
+ 
+ export interface ExamSetCategory {
+   id: ExamSetCategoryId;
+@@ -63,11 +67,18 @@ export const EXAM_SET_CATEGORIES: ExamSetCategory[] = [
+     shortLabel: 'Âm đôi',
+     description: '8 nguyên âm đôi: /eɪ/, /aɪ/, /ɔɪ/, /əʊ/, /aʊ/, /ɪə/, /eə/, /ʊə/ (phiên âm giọng Anh)',
+     sets: DIPHTHONG_EXAM_SETS
++  },
++  {
++    id: 'mixed',
++    label: 'Đề tổng hợp',
++    shortLabel: 'Tổng hợp',
++    description: 'Trộn lẫn câu hỏi nguyên âm đơn và nguyên âm đôi từ các bộ đề đã học',
++    sets: MIXED_EXAM_SETS
+   }
+ ];
+ 
+-/** Tất cả bộ đề (âm đơn + âm đôi). */
+-export const PRACTICE_EXAM_SETS: PracticeExamSet[] = [...MONOPHTHONG_EXAM_SETS, ...DIPHTHONG_EXAM_SETS];
++/** Tất cả bộ đề (âm đơn + âm đôi + tổng hợp). */
++export const PRACTICE_EXAM_SETS: PracticeExamSet[] = [...MONOPHTHONG_EXAM_SETS, ...DIPHTHONG_EXAM_SETS, ...MIXED_EXAM_SETS];
+ 
+ export function getPracticeSetById(id: number): PracticeExamSet {
+   const found = PRACTICE_EXAM_SETS.find((s) => s.id === id);
+diff --git a/src/data/exerciseSets/mixed.test.ts b/src/data/exerciseSets/mixed.test.ts
+new file mode 100644
+index 0000000..070e1cc
+--- /dev/null
++++ b/src/data/exerciseSets/mixed.test.ts
+@@ -0,0 +1,56 @@
++import { describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import { buildMixedSets, MIXED_SET_COUNT } from './mixed';
++import { MIXED_EXAM_SETS, MONOPHTHONG_EXAM_SETS, DIPHTHONG_EXAM_SETS, PRACTICE_EXAM_SETS } from './index';
++
++const DIPHTHONGS = ['eɪ', 'aɪ', 'ɔɪ', 'əʊ', 'aʊ', 'ɪə', 'eə', 'ʊə'];
++const isDiphthong = (ipa: string) => DIPHTHONGS.some((d) => ipa.includes(d));
++
++describe('Đề tổng hợp (trộn âm đơn & âm đôi)', () => {
++  it('tạo đủ số đề, id không trùng với các bộ khác', () => {
++    assert.equal(MIXED_EXAM_SETS.length, MIXED_SET_COUNT);
++    const ids = PRACTICE_EXAM_SETS.map((s) => s.id);
++    assert.equal(new Set(ids).size, ids.length);
++  });
++
++  it('luôn sinh ra cùng một nội dung (không đổi giữa các lần mở app)', () => {
++    const again = buildMixedSets(MONOPHTHONG_EXAM_SETS, DIPHTHONG_EXAM_SETS);
++    assert.deepEqual(again, MIXED_EXAM_SETS);
++  });
++
++  for (const set of MIXED_EXAM_SETS) {
++    it(`${set.title}: mỗi bài đều có cả âm đơn và âm đôi`, () => {
++      const kinds = (ipas: string[]) => new Set(ipas.map(isDiphthong));
++      assert.equal(kinds(set.exercise1.map((q) => q.targetAudioWord === q.wordA ? q.ipaA : q.ipaB)).size, 2, 'Bài 1');
++      assert.equal(kinds(set.exercise2Symbols.map((s) => s.symbol)).size, 2, 'Bài 2');
++      assert.equal(kinds(set.exercise3a.houses.map((h) => h.symbol)).size, 2, 'Bài 3a');
++      assert.equal(kinds(set.exercise3b.houses.map((h) => h.symbol)).size, 2, 'Bài 3b');
++      assert.equal(kinds(set.exercise4.map((q) => q.fullIpa)).size, 2, 'Bài 4');
++      assert.equal(kinds(set.exercise5.map((q) => q.words.find((w) => w.letter !== q.correctChoice)!.vowelSound)).size, 2, 'Bài 5');
++      assert.equal(kinds(set.exercise6.map((q) => q.targetSymbol)).size, 2, 'Bài 6');
++    });
++
++    it(`${set.title}: phiên âm dùng thống nhất ký hiệu dài "ː"`, () => {
++      const ipas = [
++        ...set.exercise1.flatMap((q) => [q.ipaA, q.ipaB]),
++        ...set.exercise2Words.map((w) => w.ipa),
++        ...set.exercise2Symbols.map((s) => s.symbol),
++        ...[set.exercise3a, set.exercise3b].flatMap((e) => e.allWords.map((w) => w.ipa)),
++        ...set.exercise4.flatMap((q) => [q.fullIpa, q.choiceA, q.choiceB]),
++        ...set.exercise5.flatMap((q) => q.words.map((w) => w.ipa)),
++        ...set.exercise6.flatMap((q) => [q.fullIpa, q.choiceA, q.choiceB, q.choiceC]),
++      ];
++      assert.deepEqual(ipas.filter((i) => i.includes(':')), []);
++    });
++
++    it(`${set.title}: số câu đúng như một bộ đề thường`, () => {
++      assert.equal(set.exercise1.length, 8);
++      assert.equal(set.exercise2Symbols.length, 12);
++      assert.equal(set.exercise3a.houses.length, 4);
++      assert.equal(set.exercise3b.houses.length, 4);
++      assert.equal(set.exercise4.length, 8);
++      assert.equal(set.exercise5.length, 6);
++      assert.equal(set.exercise6.length, 8);
++    });
++  }
++});
+diff --git a/src/data/exerciseSets/mixed.ts b/src/data/exerciseSets/mixed.ts
+new file mode 100644
+index 0000000..ae65df8
+--- /dev/null
++++ b/src/data/exerciseSets/mixed.ts
+@@ -0,0 +1,270 @@
++import {
++  Exercise1Question,
++  Exercise2SymbolItem,
++  Exercise2WordItem,
++  Exercise3House,
++  Exercise3Set,
++  Exercise4Question,
++  Exercise5Question,
++  Exercise6Question,
++  PracticeExamSet,
++} from './types';
++
++/**
++ * Đề tổng hợp: lấy lại câu hỏi của bộ âm đơn và bộ âm đôi rồi trộn lẫn.
++ *
++ * Đề được sinh bằng bộ số ngẫu nhiên có hạt giống cố định nên luôn giống nhau giữa các lần
++ * mở app (điểm cao nhất và trang lời giải không bị lệch). Câu hỏi được lấy không lặp lại
++ * giữa các đề cho tới khi dùng hết kho câu, rồi mới quay vòng.
++ *
++ * Bộ âm đơn viết dấu dài bằng dấu hai chấm ":" còn bộ âm đôi dùng "ː". Trong đề tổng hợp,
++ * phiên âm được chuẩn hoá về "ː" để hai loại hiển thị giống nhau.
++ */
++
++export const MIXED_SET_COUNT = 10;
++export const MIXED_SET_ID_BASE = 200; // id 201, 202, …
++const SEED = 20261121;
++
++// ---------------------------------------------------------------------------
++// Ngẫu nhiên có hạt giống (mulberry32)
++// ---------------------------------------------------------------------------
++function createRandom(seed: number) {
++  let a = seed >>> 0;
++  return () => {
++    a = (a + 0x6d2b79f5) >>> 0;
++    let t = a;
++    t = Math.imul(t ^ (t >>> 15), t | 1);
++    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
++    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++  };
++}
++
++function shuffle<T>(items: readonly T[], random: () => number): T[] {
++  const result = [...items];
++  for (let i = result.length - 1; i > 0; i--) {
++    const j = Math.floor(random() * (i + 1));
++    [result[i], result[j]] = [result[j], result[i]];
++  }
++  return result;
++}
++
++/** Lấy lần lượt từ một kho đã xáo trộn; hết kho thì xáo lại và quay vòng. */
++function createDrawer<T>(pool: readonly T[], random: () => number) {
++  let queue: T[] = [];
++  return (accept: (item: T) => boolean = () => true): T => {
++    for (let attempt = 0; attempt < 2; attempt++) {
++      if (queue.length === 0) queue = shuffle(pool, random);
++      const index = queue.findIndex(accept);
++      if (index >= 0) return queue.splice(index, 1)[0];
++      queue = []; // không còn câu phù hợp trong lượt này: xáo lại toàn bộ kho
++    }
++    throw new Error('Không đủ câu hỏi phù hợp để tạo đề tổng hợp');
++  };
++}
++
++// ---------------------------------------------------------------------------
++// Chuẩn hoá phiên âm ":" -> "ː" (chỉ trong phần phiên âm, không đụng văn bản thường)
++// ---------------------------------------------------------------------------
++const normIpa = (s: string) => s.replace(/:/g, 'ː');
++const normText = (s: string) => s.replace(/\/[^/\s]+\//g, normIpa);
++
++// ---------------------------------------------------------------------------
++// Kho câu hỏi
++// ---------------------------------------------------------------------------
++interface HouseSource {
++  house: Exercise3House;
++  words: Exercise3Set['allWords'];
++}
++
++interface Pools {
++  ex1: Exercise1Question[];
++  ex2: { symbol: Exercise2SymbolItem; word: Exercise2WordItem }[];
++  ex3: HouseSource[];
++  ex4: Exercise4Question[];
++  ex5: Exercise5Question[];
++  ex6: Exercise6Question[];
++}
++
++function collectPools(sets: PracticeExamSet[]): Pools {
++  const pools: Pools = { ex1: [], ex2: [], ex3: [], ex4: [], ex5: [], ex6: [] };
++  for (const set of sets) {
++    pools.ex1.push(...set.exercise1);
++    for (const symbol of set.exercise2Symbols) {
++      const word = set.exercise2Words.find((w) => w.id === symbol.targetWordId);
++      if (word) pools.ex2.push({ symbol, word });
++    }
++    for (const ex3 of [set.exercise3a, set.exercise3b]) {
++      for (const house of ex3.houses) {
++        pools.ex3.push({ house, words: ex3.allWords.filter((w) => w.targetSymbol === house.symbol) });
++      }
++    }
++    pools.ex4.push(...set.exercise4);
++    pools.ex5.push(...set.exercise5);
++    pools.ex6.push(...set.exercise6);
++  }
++  return pools;
++}
++
++const HOUSE_COLORS = ['emerald', 'sky', 'amber', 'rose', 'purple', 'teal', 'indigo', 'orange'];
++
++// ---------------------------------------------------------------------------
++// Sinh đề
++// ---------------------------------------------------------------------------
++export function buildMixedSets(
++  monophthongSets: PracticeExamSet[],
++  diphthongSets: PracticeExamSet[],
++  count: number = MIXED_SET_COUNT,
++  seed: number = SEED
++): PracticeExamSet[] {
++  const random = createRandom(seed);
++  const mono = collectPools(monophthongSets);
++  const diph = collectPools(diphthongSets);
++
++  const draw = {
++    ex1: [createDrawer(mono.ex1, random), createDrawer(diph.ex1, random)],
++    ex2: [createDrawer(mono.ex2, random), createDrawer(diph.ex2, random)],
++    ex3: [createDrawer(mono.ex3, random), createDrawer(diph.ex3, random)],
++    ex4: [createDrawer(mono.ex4, random), createDrawer(diph.ex4, random)],
++    ex5: [createDrawer(mono.ex5, random), createDrawer(diph.ex5, random)],
++    ex6: [createDrawer(mono.ex6, random), createDrawer(diph.ex6, random)],
++  };
++
++  /** Lấy n câu, xen kẽ âm đơn / âm đôi, rồi xáo trộn thứ tự. */
++  const takeMixed = <T>(drawers: ((accept?: (item: T) => boolean) => T)[], n: number, accept?: (item: T, picked: T[]) => boolean) => {
++    const picked: T[] = [];
++    for (let i = 0; i < n; i++) {
++      const drawer = drawers[i % 2];
++      picked.push(drawer(accept ? (item) => accept(item, picked) : undefined));
++    }
++    return shuffle(picked, random);
++  };
++
++  const sets: PracticeExamSet[] = [];
++  for (let index = 1; index <= count; index++) {
++    const number = String(index).padStart(2, '0');
++
++    // Bài 1: 8 câu
++    const exercise1 = takeMixed(draw.ex1, 8, (q, picked) =>
++      !picked.some((p) => p.targetAudioWord === q.targetAudioWord)
++    ).map((q, i) => ({
++      ...q,
++      id: i + 1,
++      ipaA: normIpa(q.ipaA),
++      ipaB: normIpa(q.ipaB),
++      explanation: normText(q.explanation),
++    }));
++
++    // Bài 2: 12 cặp ký hiệu – từ (6 âm đơn + 6 âm đôi), ký hiệu và từ không trùng nhau
++    const pairs = takeMixed(draw.ex2, 12, (p, picked) =>
++      !picked.some((x) => normIpa(x.symbol.symbol) === normIpa(p.symbol.symbol) || x.word.word === p.word.word)
++    );
++    const letters = 'ABCDEFGHIJKL'.split('');
++    const wordOrder = shuffle(pairs, random);
++    const letterOf = new Map(wordOrder.map((p, i) => [p, letters[i]]));
++    const exercise2Words: Exercise2WordItem[] = wordOrder.map((p) => ({
++      ...p.word,
++      id: letterOf.get(p)!,
++      ipa: normIpa(p.word.ipa),
++      symbol: normIpa(p.word.symbol),
++    }));
++    const exercise2Symbols: Exercise2SymbolItem[] = pairs.map((p) => ({
++      ...p.symbol,
++      symbol: normIpa(p.symbol.symbol),
++      targetWordId: letterOf.get(p)!,
++      explanation: normText(p.symbol.explanation),
++    }));
++
++    // Bài 3a / 3b: mỗi phần 4 nhà (2 âm đơn + 2 âm đôi), mỗi nhà 3 từ
++    const usedSymbols = new Set<string>();
++    const usedWords = new Set<string>();
++    const buildEx3 = (id: '3a' | '3b'): Exercise3Set => {
++      const sources = takeMixed(draw.ex3, 4, (s, picked) => {
++        const sym = normIpa(s.house.symbol);
++        if (usedSymbols.has(sym) || picked.some((p) => normIpa(p.house.symbol) === sym)) return false;
++        const pickedWords = picked.flatMap((p) => p.words.map((w) => w.word));
++        return s.words.every((w) => !usedWords.has(w.word) && !pickedWords.includes(w.word));
++      });
++      sources.forEach((s) => {
++        usedSymbols.add(normIpa(s.house.symbol));
++        s.words.forEach((w) => usedWords.add(w.word));
++      });
++      const houses: Exercise3House[] = sources.map((s, i) => {
++        const color = HOUSE_COLORS[(id === '3a' ? 0 : 4) + i];
++        return {
++          ...s.house,
++          symbol: normIpa(s.house.symbol),
++          color: `text-${color}-700`,
++          borderColor: `border-${color}-300`,
++          bgLight: `bg-${color}-50`,
++        };
++      });
++      const allWords = shuffle(
++        sources.flatMap((s) => s.words.map((w) => ({ ...w, ipa: normIpa(w.ipa), targetSymbol: normIpa(w.targetSymbol) }))),
++        random
++      );
++      return {
++        id,
++        title: `Bài ${id}: Xếp từ vào ${houses.length} ngôi nhà ${houses.map((h) => h.symbol).join(', ')}`,
++        instruction:
++          'Có cả nguyên âm đơn và nguyên âm đôi. Bé đọc từng từ, nghe âm, rồi xếp từ vào đúng nhà (mỗi nhà đúng 3 từ).',
++        allWords,
++        houses,
++      };
++    };
++    const exercise3a = buildEx3('3a');
++    const exercise3b = buildEx3('3b');
++
++    // Bài 4: 8 câu
++    const exercise4 = takeMixed(draw.ex4, 8, (q, picked) => !picked.some((p) => p.word === q.word)).map((q, i) => ({
++      ...q,
++      id: i + 1,
++      templateIpa: normIpa(q.templateIpa),
++      choiceA: normIpa(q.choiceA),
++      choiceB: normIpa(q.choiceB),
++      fullIpa: normIpa(q.fullIpa),
++      explanation: normText(q.explanation),
++    }));
++
++    // Bài 5: 6 câu
++    const exercise5 = takeMixed(draw.ex5, 6).map((q, i) => ({
++      ...q,
++      id: i + 1,
++      words: q.words.map((w) => ({ ...w, ipa: normIpa(w.ipa), vowelSound: normIpa(w.vowelSound) })),
++      explanation: normText(q.explanation),
++    }));
++
++    // Bài 6: 8 câu
++    const exercise6 = takeMixed(draw.ex6, 8, (q, picked) => !picked.some((p) => p.spokenWord === q.spokenWord)).map(
++      (q, i) => ({
++        ...q,
++        id: i + 1,
++        fullIpa: normIpa(q.fullIpa),
++        targetSymbol: normIpa(q.targetSymbol),
++        choiceA: normIpa(q.choiceA),
++        choiceB: normIpa(q.choiceB),
++        choiceC: normIpa(q.choiceC),
++        explanation: normText(q.explanation),
++      })
++    );
++
++    sets.push({
++      id: MIXED_SET_ID_BASE + index,
++      title: `Đề Tổng Hợp ${number}: Âm đơn & Âm đôi`,
++      subtitle: 'Trộn câu hỏi từ bộ âm đơn và bộ âm đôi',
++      badge: 'Tổng hợp',
++      topic: `Mixed Review ${number}`,
++      icon: '🎲',
++      description:
++        'Đề ôn tập trộn lẫn nguyên âm đơn và nguyên âm đôi, lấy từ các bộ đề đã học. Bé cần phân biệt cả hai loại âm trong cùng một bài.',
++      exercise1,
++      exercise2Words,
++      exercise2Symbols,
++      exercise3a,
++      exercise3b,
++      exercise4,
++      exercise5,
++      exercise6,
++    });
++  }
++  return sets;
++}
+-- 
+2.43.0
+

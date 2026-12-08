@@ -15,6 +15,7 @@ import { SET_13 } from './set13';
 import { SET_14 } from './set14';
 import { SET_15 } from './set15';
 import { DIPHTHONG_EXAM_SETS } from './diphthong';
+import { CONSONANT_EXAM_SETS } from './consonant';
 import { buildMixedSets } from './mixed';
 
 export * from './types';
@@ -38,12 +39,12 @@ export const MONOPHTHONG_EXAM_SETS: PracticeExamSet[] = [
   SET_15
 ];
 
-export { DIPHTHONG_EXAM_SETS };
+export { DIPHTHONG_EXAM_SETS, CONSONANT_EXAM_SETS };
 
 /** Đề tổng hợp: trộn câu hỏi từ bộ âm đơn và âm đôi (id 201+). */
 export const MIXED_EXAM_SETS: PracticeExamSet[] = buildMixedSets(MONOPHTHONG_EXAM_SETS, DIPHTHONG_EXAM_SETS);
 
-export type ExamSetCategoryId = 'monophthong' | 'diphthong' | 'mixed';
+export type ExamSetCategoryId = 'monophthong' | 'diphthong' | 'consonant' | 'mixed';
 
 export interface ExamSetCategory {
   id: ExamSetCategoryId;
@@ -69,6 +70,13 @@ export const EXAM_SET_CATEGORIES: ExamSetCategory[] = [
     sets: DIPHTHONG_EXAM_SETS
   },
   {
+    id: 'consonant',
+    label: 'Phụ âm',
+    shortLabel: 'Phụ âm',
+    description: 'Phụ âm đầu, phụ âm cuối, /θ/ /ð/ và đuôi -s/-es/-ed (phiên âm giọng Anh)',
+    sets: CONSONANT_EXAM_SETS
+  },
+  {
     id: 'mixed',
     label: 'Đề tổng hợp',
     shortLabel: 'Tổng hợp',
@@ -77,8 +85,13 @@ export const EXAM_SET_CATEGORIES: ExamSetCategory[] = [
   }
 ];
 
-/** Tất cả bộ đề (âm đơn + âm đôi + tổng hợp). */
-export const PRACTICE_EXAM_SETS: PracticeExamSet[] = [...MONOPHTHONG_EXAM_SETS, ...DIPHTHONG_EXAM_SETS, ...MIXED_EXAM_SETS];
+/** Tất cả bộ đề (âm đơn + âm đôi + phụ âm + tổng hợp). */
+export const PRACTICE_EXAM_SETS: PracticeExamSet[] = [
+  ...MONOPHTHONG_EXAM_SETS,
+  ...DIPHTHONG_EXAM_SETS,
+  ...CONSONANT_EXAM_SETS,
+  ...MIXED_EXAM_SETS
+];
 
 export function getPracticeSetById(id: number): PracticeExamSet {
   const found = PRACTICE_EXAM_SETS.find((s) => s.id === id);

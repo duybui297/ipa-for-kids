@@ -9,12 +9,15 @@ interface Props {
   onEarnStars: (count: number, subKey?: string) => number;
   questions?: Exercise5Question[];
   examSetTitle?: string;
+  /** 'nguyên âm' (mặc định) hoặc 'phụ âm'. */
+  soundLabel?: string;
 }
 
 export const Exercise5Section: React.FC<Props> = ({
   onEarnStars,
   questions = EXERCISE_5_DATA,
-  examSetTitle
+  examSetTitle,
+  soundLabel = 'nguyên âm'
 }) => {
   const [answers, setAnswers] = useState<Record<number, 'A' | 'B' | 'C' | 'D'>>({});
   const [scoreResult, setScoreResult] = useState<ScoreResult | null>(null);
@@ -70,7 +73,7 @@ export const Exercise5Section: React.FC<Props> = ({
             Thám Tử Truy Tìm Âm Khác Biệt
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Trong mỗi câu có <span className="font-bold text-emerald-600">3 từ cùng một nguyên âm</span> và <span className="font-bold text-rose-600">1 từ khác biệt</span>. Bé đọc to, nghe và khoanh chữ cái của từ khác nhé!
+            Trong mỗi câu có <span className="font-bold text-emerald-600">3 từ cùng một {soundLabel}</span> và <span className="font-bold text-rose-600">1 từ khác biệt</span>. Bé đọc to, nghe và khoanh chữ cái của từ khác nhé!
           </p>
         </div>
 
@@ -155,6 +158,11 @@ export const Exercise5Section: React.FC<Props> = ({
                     {q.id}
                   </span>
                   <span className="font-bold text-slate-700 text-sm">Câu {q.id}: Tìm từ khác nhóm âm</span>
+                  {q.position && (
+                    <span className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                      Xét {q.position}
+                    </span>
+                  )}
                 </div>
                 {isSubmitted && (
                   <span

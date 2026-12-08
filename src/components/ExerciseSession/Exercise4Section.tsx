@@ -9,12 +9,15 @@ interface Props {
   onEarnStars: (count: number, subKey?: string) => number;
   questions?: Exercise4Question[];
   examSetTitle?: string;
+  /** 'nguyên âm' (mặc định) hoặc 'phụ âm'. */
+  soundLabel?: string;
 }
 
 export const Exercise4Section: React.FC<Props> = ({
   onEarnStars,
   questions = EXERCISE_4_DATA,
-  examSetTitle
+  examSetTitle,
+  soundLabel = 'nguyên âm'
 }) => {
   const [answers, setAnswers] = useState<Record<number, 'A' | 'B'>>({});
   const [scoreResult, setScoreResult] = useState<ScoreResult | null>(null);
@@ -70,7 +73,7 @@ export const Exercise4Section: React.FC<Props> = ({
             Mảnh Ghép IPA Bị Thiếu: Khoanh Ký Hiệu Chuẩn
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Phiên âm bị mất một nguyên âm (dấu gạch dưới <code className="bg-slate-100 px-1 py-0.5 rounded text-amber-700">_</code>). Bé đọc từ, nghe âm còn thiếu rồi chọn A hoặc B nhé!
+            Phiên âm bị mất một {soundLabel} (dấu gạch dưới <code className="bg-slate-100 px-1 py-0.5 rounded text-amber-700">_</code>). Bé đọc từ, nghe âm còn thiếu rồi chọn A hoặc B nhé!
           </p>
         </div>
 

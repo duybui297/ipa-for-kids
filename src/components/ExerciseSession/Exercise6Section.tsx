@@ -9,12 +9,15 @@ interface Props {
   onEarnStars: (count: number, subKey?: string) => number;
   questions?: Exercise6Question[];
   examSetTitle?: string;
+  /** 'nguyên âm' (mặc định) hoặc 'phụ âm'. */
+  soundLabel?: string;
 }
 
 export const Exercise6Section: React.FC<Props> = ({
   onEarnStars,
   questions = EXERCISE_6_DATA,
-  examSetTitle
+  examSetTitle,
+  soundLabel = 'nguyên âm'
 }) => {
   const [answers, setAnswers] = useState<Record<number, 'A' | 'B' | 'C'>>({});
   const [scoreResult, setScoreResult] = useState<ScoreResult | null>(null);
@@ -64,7 +67,7 @@ export const Exercise6Section: React.FC<Props> = ({
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="bg-indigo-100 text-indigo-800 text-xs font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
-              Bài 6 • Nhận diện ký hiệu nguyên âm
+              Bài 6 • Nhận diện ký hiệu {soundLabel}
             </span>
             {examSetTitle && (
               <span className="bg-indigo-50 text-indigo-800 text-xs font-black px-2.5 py-1 rounded-full border border-indigo-200">
@@ -77,7 +80,12 @@ export const Exercise6Section: React.FC<Props> = ({
             Luyện Tai Bắt Ký Hiệu IPA
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Bé bấm nghe một từ phát âm, nhận ra nguyên âm trong từ đó và khoanh ký hiệu A, B hoặc C. Nhớ nhé: <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">dấu : nghĩa là đọc dài</span>!
+            Bé bấm nghe một từ phát âm, nhận ra {soundLabel} trong từ đó và khoanh ký hiệu A, B hoặc C.{' '}
+            {soundLabel === 'phụ âm' ? (
+              <>Nhớ nhé: <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">xem mỗi câu xét âm đầu, âm cuối hay âm trong từ</span>!</>
+            ) : (
+              <>Nhớ nhé: <span className="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">dấu : nghĩa là đọc dài</span>!</>
+            )}
           </p>
         </div>
 
@@ -163,6 +171,11 @@ export const Exercise6Section: React.FC<Props> = ({
                     {q.id}
                   </span>
                   <span className="font-bold text-slate-700 text-sm">Câu {q.id}</span>
+                  {q.position && (
+                    <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                      Xét {q.position}
+                    </span>
+                  )}
                 </div>
 
                 {/* Big Audio Play Button */}

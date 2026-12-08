@@ -10,13 +10,16 @@ interface Props {
   words?: Exercise2WordItem[];
   symbols?: Exercise2SymbolItem[];
   examSetTitle?: string;
+  /** 'nguyên âm' (mặc định) hoặc 'phụ âm'. */
+  soundLabel?: string;
 }
 
 export const Exercise2Section: React.FC<Props> = ({
   onEarnStars,
   words = EXERCISE_2_WORDS,
   symbols = EXERCISE_2_SYMBOLS,
-  examSetTitle
+  examSetTitle,
+  soundLabel = 'nguyên âm'
 }) => {
   // Map of symbol -> word letter id (e.g. {'/i:/': 'C'})
   const [matchedPairs, setMatchedPairs] = useState<Record<string, string>>({});
@@ -102,7 +105,7 @@ export const Exercise2Section: React.FC<Props> = ({
                 {examSetTitle}
               </span>
             )}
-            <span className="text-xs text-slate-500 font-medium">{symbols.length} ký hiệu nguyên âm</span>
+            <span className="text-xs text-slate-500 font-medium">{symbols.length} ký hiệu {soundLabel}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 mt-1 font-heading">
             Cầu Nối Thần Kỳ: Ký Hiệu IPA & Từ Vựng
@@ -174,7 +177,7 @@ export const Exercise2Section: React.FC<Props> = ({
           <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
             <h3 className="font-black text-base text-pink-700 flex items-center gap-2">
               <span className="w-6 h-6 rounded-lg bg-pink-100 text-pink-700 text-xs flex items-center justify-center font-bold">1</span>
-              {symbols.length} Ký Hiệu Nguyên Âm
+              {symbols.length} Ký Hiệu {soundLabel === 'phụ âm' ? 'Phụ Âm' : 'Nguyên Âm'}
             </h3>
             <span className="text-xs text-slate-400">
               {selectedSymbol ? 'Đã chọn: ' + selectedSymbol + ' (chọn từ bên phải)' : 'Bấm để chọn ký hiệu'}

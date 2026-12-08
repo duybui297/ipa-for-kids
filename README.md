@@ -1,12 +1,12 @@
 # IPA Kids Galaxy 🌸
 
-Ứng dụng web giúp học sinh tiểu học (lớp 3) học phát âm tiếng Anh giọng Mỹ qua bảng 44 âm IPA, các cặp âm dễ nhầm, mini-game và 15 bộ đề luyện tập có chấm điểm tự động.
+Ứng dụng web giúp học sinh tiểu học (lớp 3) học phát âm tiếng Anh giọng Mỹ qua bảng 44 âm IPA, các cặp âm dễ nhầm, mini-game và 54 bộ đề luyện tập (nguyên âm đơn, nguyên âm đôi, phụ âm, đề tổng hợp) có chấm điểm tự động.
 
 ## Tính năng
 
 - **Bảng 44 âm IPA**: 12 nguyên âm đơn, 8 nguyên âm đôi, 24 phụ âm, kèm mô hình khẩu hình và ví dụ.
 - **Cặp âm dễ nhầm**: 11 cặp minimal pairs (/iː/–/ɪ/, /p/–/b/, /θ/–/s/…), có câu đố nghe nhanh.
-- **Phòng bài tập**: 15 bộ đề × 6 dạng bài (nghe–khoanh, nối ký hiệu, xếp vào nhà, điền phiên âm, tìm từ khác âm, nhận diện âm).
+- **Phòng bài tập**: 54 bộ đề (15 âm đơn, 14 âm đôi, 15 phụ âm, 10 tổng hợp) × 6 dạng bài (nghe–khoanh, nối ký hiệu, xếp vào nhà, điền phiên âm, tìm từ khác âm, nhận diện âm).
 - **Mini-game**: Thám Tử Âm Cuối, Ninja Chặn Hơi (unreleased stops).
 - **Studio thu âm**: bé thu giọng mình và so với giọng mẫu US.
 - **Sao & huy hiệu**: lưu trên máy; phụ huynh đăng nhập bằng email (Supabase) để đồng bộ giữa các thiết bị.
@@ -30,7 +30,7 @@ npm run dev                  # http://localhost:3000/products/ipa-for-kids/
 | `npm run build` | Build production vào `dist/` |
 | `npm run preview` | Xem thử bản build |
 | `npm run lint` | Kiểm tra kiểu TypeScript |
-| `npm test` | Chạy unit test (chấm điểm, huy hiệu, tính nhất quán của 15 bộ đề) |
+| `npm test` | Chạy unit test (chấm điểm, huy hiệu, tính nhất quán của tất cả bộ đề) |
 
 ## Cấu trúc
 
@@ -38,7 +38,7 @@ npm run dev                  # http://localhost:3000/products/ipa-for-kids/
 src/
   App.tsx                 # Khung app, điều hướng tab, tiến độ (sao, huy hiệu)
   components/             # Các màn hình: IPAChart, ConfusingPairs, ExerciseSession, Games, ...
-  data/                   # Dữ liệu âm IPA, cặp âm, 15 bộ đề (exerciseSets/)
+  data/                   # Dữ liệu âm IPA, cặp âm, các bộ đề (exerciseSets/)
   hooks/usePersistentState.ts
   services/speechService.ts   # Giọng đọc US + hiệu ứng âm thanh
   utils/                  # Logic chấm điểm, luật huy hiệu, confetti

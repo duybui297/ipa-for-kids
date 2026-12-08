@@ -30,6 +30,7 @@ export const FullWorksheetSolutionSheet: React.FC<Props> = ({ initialSetId = 1 }
   });
 
   const currentSet = getPracticeSetById(selectedSetId);
+  const sheetSoundLabel = getCategoryOfSet(currentSet.id).id === 'consonant' ? 'phụ âm' : 'nguyên âm';
 
   const toggleSection = (id: string) => {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -233,7 +234,7 @@ export const FullWorksheetSolutionSheet: React.FC<Props> = ({ initialSetId = 1 }
                 <h3 className="font-black text-lg text-slate-800">
                   Bài 3: Xếp từ vào ngôi nhà (Phần 3a & 3b)
                 </h3>
-                <p className="text-xs text-slate-500">Mỗi nhà đúng 3 từ tương ứng với nguyên âm</p>
+                <p className="text-xs text-slate-500">Mỗi nhà đúng 3 từ tương ứng với {sheetSoundLabel}</p>
               </div>
             </div>
             {expandedCards.b3 ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
@@ -302,7 +303,7 @@ export const FullWorksheetSolutionSheet: React.FC<Props> = ({ initialSetId = 1 }
                 <h3 className="font-black text-lg text-slate-800">
                   Bài 4: Điền ký hiệu còn thiếu (8 câu)
                 </h3>
-                <p className="text-xs text-slate-500">Khôi phục nguyên âm trong phiên âm IPA</p>
+                <p className="text-xs text-slate-500">Khôi phục {sheetSoundLabel} trong phiên âm IPA</p>
               </div>
             </div>
             {expandedCards.b4 ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
@@ -344,7 +345,7 @@ export const FullWorksheetSolutionSheet: React.FC<Props> = ({ initialSetId = 1 }
                 <h3 className="font-black text-lg text-slate-800">
                   Bài 5: Tìm từ khác âm (6 câu)
                 </h3>
-                <p className="text-xs text-slate-500">3 từ chung nguyên âm, 1 từ khác biệt</p>
+                <p className="text-xs text-slate-500">3 từ chung {sheetSoundLabel}, 1 từ khác biệt</p>
               </div>
             </div>
             {expandedCards.b5 ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
@@ -397,7 +398,7 @@ export const FullWorksheetSolutionSheet: React.FC<Props> = ({ initialSetId = 1 }
               </span>
               <div>
                 <h3 className="font-black text-lg text-slate-800">
-                  Bài 6: Nhận diện ký hiệu nguyên âm (8 câu)
+                  Bài 6: Nhận diện ký hiệu {sheetSoundLabel} ({currentSet.exercise6.length} câu)
                 </h3>
                 <p className="text-xs text-slate-500">Nghe từ và khoanh đúng ký hiệu IPA</p>
               </div>
