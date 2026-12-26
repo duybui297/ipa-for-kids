@@ -1,0 +1,5 @@
+Mô hình 3D trong thư mục này là CC0 1.0 (dùng tự do, không bắt buộc ghi nguồn):
+- house-*.glb, colormap.png: "City Kit (Suburban)" của Kenney, https://kenney.nl/assets/city-kit-suburban
+- các file còn lại: "Nature Kit" của Kenney, https://kenney.nl/assets/nature-kit
+Lấy từ gói npm @nice2dev/assets-3d-games. Nhân vật và thú trong game được tự vẽ bằng code.
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MascotId } from './types/ipa';
 import { MASCOTS } from './data/characters';
 import { MascotAvatar } from './components/Mascot/MascotAvatar';
@@ -13,20 +13,24 @@ import { ExerciseHub } from './components/ExerciseSession/ExerciseHub';
 import { BadgeCollectionModal } from './components/Reward/BadgeCollectionModal';
 import { soundService } from './services/speechService';
 import { checkUnlockedBadges } from './utils/gameRules';
+import { readWorldProgress } from './utils/worldRules';
 import { usePersistentState, isNumberRecord } from './hooks/usePersistentState';
 import { useCloudSync } from './hooks/useCloudSync';
 import { AccountMenu } from './components/Account/AccountMenu';
 import { AppProgress, ProgressSnapshot, isAppProgress, isMascotId } from './types/progress';
-import { Award, BookOpen, Candy, Search, Flame, Mic, Video, GraduationCap } from 'lucide-react';
+import { Award, BookOpen, Candy, Search, Flame, Mic, Video, GraduationCap, Castle } from 'lucide-react';
 
 import { triggerStarMilestoneConfetti, triggerBadgeUnlockedConfetti } from './utils/confetti';
+
+// Tải riêng khi bé vào game vì kèm thư viện 3D
+const VirtualWorld = lazy(() => import('./components/World/VirtualWorld'));
 
 const STAR_MILESTONES = [50, 75, 100, 150, 200, 250, 300, 400, 500];
 const STARTING_STARS = 30;
 const STOP_WORD_STARS = 15;
 const FIRST_RECORDING_STARS = 20;
 
-type TabId = 'chart' | 'pairs' | 'exercise' | 'detective' | 'ninja' | 'studio' | 'videos';
+type TabId = 'world' | 'chart' | 'pairs' | 'exercise' | 'detective' | 'ninja' | 'studio' | 'videos';
 
 /** Tiến độ mặc định; giữ lại số sao từ phiên bản cũ (key 'ipa_stars') nếu có. */
 function createInitialProgress(): AppProgress {
@@ -148,7 +152,18 @@ export default function App() {
     return isFirstTime ? FIRST_RECORDING_STARS : 0;
   };
 
+  const world = useMemo(() => readWorldProgress(progress.world), [progress.world]);
+
+  const renderPairsHub = () => (
+    <ConfusingPairsHub
+      mascotId={activeMascot}
+      onEarnStars={handleEarnStars}
+      onCorrectAnswer={() => setProgress((prev) => ({ ...prev, solvedPairs: prev.solvedPairs + 1 }))}
+    />
+  );
+
   const navTabs: { id: TabId; label: string; icon: typeof BookOpen; color: string; activeBg: string }[] = [
+    { id: 'world', label: 'Virtual World', icon: Castle, color: 'text-fuchsia-600', activeBg: 'bg-fuchsia-600' },
     { id: 'chart', label: 'Bảng 44 Âm IPA', icon: BookOpen, color: 'text-pink-600', activeBg: 'bg-pink-600' },
     { id: 'pairs', label: 'Phân Biệt Cặp Âm & Từ Dễ Nhầm', icon: Candy, color: 'text-amber-600', activeBg: 'bg-amber-500' },
     { id: 'exercise', label: '📝 Phòng Bài Tập (Bài 1 - 6)', icon: GraduationCap, color: 'text-rose-600', activeBg: 'bg-rose-600' },
@@ -159,6 +174,26 @@ export default function App() {
   ];
 
   const currentMascot = MASCOTS[activeMascot];
+
+  // Game chiếm cả màn hình nên không dựng phần còn lại của app ở phía sau
+  if (activeTab === 'world') {
+    return (
+      <Suspense
+      fallback={
+        <div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-pink-100 text-xl font-extrabold text-pink-900">
+          Đang dựng thị trấn...
+        </div>
+      }
+    >
+      <VirtualWorld
+        world={world}
+        onWorldChange={(next) => setProgress((prev) => ({ ...prev, world: next }))}
+        onExit={() => setActiveTab('chart')}
+        pairsRoom={renderPairsHub()}
+      />
+    </Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#fdf8f5] text-slate-800 flex flex-col selection:bg-pink-200">
@@ -288,13 +323,7 @@ export default function App() {
         {activeTab === 'chart' && (
           <IPAExplorer onNavigateToPairs={() => setActiveTab('pairs')} />
         )}
-        {activeTab === 'pairs' && (
-          <ConfusingPairsHub
-            mascotId={activeMascot}
-            onEarnStars={handleEarnStars}
-            onCorrectAnswer={() => setProgress((prev) => ({ ...prev, solvedPairs: prev.solvedPairs + 1 }))}
-          />
-        )}
+        {activeTab === 'pairs' && renderPairsHub()}
         {activeTab === 'exercise' && (
           <ExerciseHub
             mascotId={activeMascot}

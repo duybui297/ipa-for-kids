@@ -1,4 +1,5 @@
 import { AppProgress, ProgressSnapshot } from '../types/progress';
+import { mergeWorldProgress, readWorldProgress } from './worldRules';
 
 const union = (a: string[], b: string[]) => Array.from(new Set([...a, ...b]));
 
@@ -16,6 +17,9 @@ export function mergeProgress(a: AppProgress, b: AppProgress): AppProgress {
     voiceRecordCount: Math.max(a.voiceRecordCount, b.voiceRecordCount),
     practicedStopWordIds: union(a.practicedStopWordIds, b.practicedStopWordIds),
     recordedWords: union(a.recordedWords, b.recordedWords),
+    ...(a.world || b.world
+      ? { world: mergeWorldProgress(readWorldProgress(a.world), readWorldProgress(b.world)) }
+      : {}),
   };
 }
 
