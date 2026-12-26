@@ -25,6 +25,7 @@ Trước khi merge, chạy đủ `npm test` và `npm run lint`. Test dữ liệu
 
 | Tab | Component chính | Ghi chú |
 | --- | --- | --- |
+| Virtual World | `components/World/VirtualWorld.tsx` | Game 3D, xem mục 3b |
 | Bảng 44 Âm IPA | `components/IPAChart/IPAExplorer.tsx`, `MouthLab/MouthVisualizer.tsx` | Dữ liệu âm: `data/ipaData.ts` |
 | Phân Biệt Cặp Âm | `components/ConfusingPairs/ConfusingPairsHub.tsx` | 11 cặp, `data/confusingPairsData.ts` |
 | Phòng Bài Tập | `components/ExerciseSession/*` | 15 bộ âm đơn + 14 bộ âm đôi + 15 bộ phụ âm + 10 đề tổng hợp, 6 bài/bộ |
@@ -74,6 +75,23 @@ chọn `id` chưa dùng, rồi chạy `npm test`.
 
 Chấm điểm: `utils/exerciseScoring.ts`. Mỗi câu đúng được 2 sao. Cần đạt ít nhất **75%**
 (`REWARD_THRESHOLD_PERCENT`) mới được cộng sao.
+
+## 3b. Virtual World (game 3D)
+
+Thị trấn 3D (three.js, chỉ tải khi mở tab). Nội dung lấy hoàn toàn từ dữ liệu có sẵn, thêm bộ đề mới thì tự có nhà mới.
+
+- `components/World/layout.ts`: bản đồ. Phố Học Tập có 3 trường (44 âm) và Nhà Song Sinh (phòng cặp âm cũ);
+  4 phố nhiệm vụ ứng với 4 nhóm trong `EXAM_SET_CATEGORIES`, mỗi bộ đề là một nhà.
+- `utils/worldRules.ts` (có test): đổi 6 dạng bài thành 3 nhiệm vụ/nhà, mỗi nhiệm vụ 8 câu rút ngẫu nhiên, đạt từ 6 câu.
+- **Xu:** câu đúng vượt kỷ lục 5 xu, câu chơi lại 1 xu, xong một nhà 30 xu kèm quà, học một âm 10 xu. Xu tách riêng với sao.
+- **Lưu:** `AppProgress.world`, đi cùng localStorage và Supabase, không cần migration. `coinsEarned` chỉ tăng; khi làm
+  cửa hàng hãy lưu riêng xu đã tiêu, vì khi gộp hai máy ta lấy giá trị lớn hơn.
+- `worldScene.ts` (cảnh, điều khiển, camera), `girlModel.ts` (bé gái có xương từ `public/world/character/girl.glb`,
+  mặt và nơ gắn thêm bằng code), `characters.ts` (thú, và bé gái dự phòng khi không tải được mô hình).
+  Mô hình trong `public/world/` là CC0 của Kenney và KayKit (`CREDITS.txt`).
+- **Hình ảnh:** `themes.ts` chọn kiểu nhà, màu, cây của từng phố (Hoa Đào = nhà phố, Bầu Trời = làng cổ tích, Bánh Kẹo = món ăn
+  khổng lồ, Kỳ Diệu = nhà nấm). `decor.ts` vẽ nhà nấm, khinh khí cầu, cầu vồng, dây cờ; `textures.ts` đổi bảng màu và vẽ gạch, cỏ.
+- **Chưa làm:** Tiệm Quà mới chỉ là chỗ giữ sẵn, chưa đổi được xu.
 
 ## 4. Sao, huy hiệu và tiến độ
 

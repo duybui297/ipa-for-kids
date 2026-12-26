@@ -1,4 +1,5 @@
 import { MascotId } from './ipa';
+import type { WorldProgress } from './world';
 
 /** Tiến độ học của bé, lưu trên máy (localStorage) và đồng bộ lên Supabase khi đăng nhập. */
 export interface AppProgress {
@@ -8,6 +9,8 @@ export interface AppProgress {
   voiceRecordCount: number;
   practicedStopWordIds: string[];
   recordedWords: string[];
+  /** Tiến độ Virtual World; dữ liệu lưu từ trước chưa có. Luôn đọc qua `readWorldProgress`. */
+  world?: WorldProgress;
 }
 
 /** Toàn bộ dữ liệu cần đồng bộ của một tài khoản. */
