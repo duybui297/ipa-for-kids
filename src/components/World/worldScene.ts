@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldLook } from '../../types/world';
 import {
@@ -8,6 +8,7 @@ import {
 import { drawSign, fairyPalette, grassTexture, leafPalette, pavingTexture, petalTexture, recolor, townPalette } from './textures';
 import { HouseKit, LANDMARKS, THEMES } from './themes';
 import { AnimalKind, Girl, createAnimalGeometry, createGirl, vertexColorMaterial } from './characters';
+import { createModelGirl } from './girlModel';
 import { PLACES, PLAZA_RADIUS, Place, ROAD_HALF_WIDTH, STREETS, TOWN_RADIUS, getPlace, streetToWorld } from './layout';
 
 const ASSET_URL = `${import.meta.env.BASE_URL}world/`;
@@ -63,6 +64,8 @@ function nearestStreet(x: number, z: number) {
   return best;
 }
 
+const PET_SCALE = 0.62;
+
 export class WorldScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -72,6 +75,7 @@ export class WorldScene {
   private readonly timer = new THREE.Timer();
 
   private girl: Girl;
+  private girlModel: GLTF | null = null;
   private readonly pet = new THREE.Mesh(createAnimalGeometry('bunny', '#ffffff', '#ff8fb8'), vertexColorMaterial);
   private readonly position = new THREE.Vector3(0, 0, 8);
   private heading = Math.PI;
@@ -108,7 +112,7 @@ export class WorldScene {
   private petals!: THREE.Points;
   private foodMaterial?: THREE.MeshLambertMaterial;
 
-  constructor(private readonly container: HTMLElement, look: WorldLook, private readonly callbacks: WorldSceneCallbacks) {
+  constructor(private readonly container: HTMLElement, private look: WorldLook, private readonly callbacks: WorldSceneCallbacks) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
@@ -138,7 +142,7 @@ export class WorldScene {
     this.girl = createGirl(look);
     this.scene.add(this.girl.root);
     this.pet.castShadow = true;
-    this.pet.scale.setScalar(0.62);
+    this.pet.scale.setScalar(PET_SCALE);
     this.pet.position.set(1.4, 0, 9);
     this.scene.add(this.pet);
 
@@ -177,19 +181,29 @@ export class WorldScene {
   /** Quay cận mặt nhân vật khi bé đang chọn quần áo. */
   setPortrait(on: boolean) {
     this.portrait = on ? 1 : 0;
+    // Máy quay có thể đứng ngay trên đài phun nước, giọt nước sẽ che mặt bé
+    this.fountainDrops.visible = !on;
     if (!on) return;
     this.walkTarget = null;
     this.cameraYaw = this.desiredYaw();
     this.heading = Math.PI - this.cameraYaw;
-    const beside = streetToWorld(this.cameraYaw, 0.2, -1.5);
+    const beside = streetToWorld(this.cameraYaw, 0.2, -1.2);
     this.pet.position.set(this.position.x + beside.x, 0, this.position.z + beside.z);
     this.pet.rotation.y = this.heading;
   }
 
   setLook(look: WorldLook) {
+    this.look = look;
+    this.replaceGirl();
+    this.girl.cheer?.();
+  }
+
+  private replaceGirl() {
+    const { rotation } = this.girl.root;
     this.scene.remove(this.girl.root);
     this.girl.dispose();
-    this.girl = createGirl(look);
+    this.girl = this.girlModel ? createModelGirl(this.girlModel, this.look) : createGirl(this.look);
+    this.girl.root.rotation.copy(rotation);
     this.scene.add(this.girl.root);
   }
 
@@ -406,6 +420,9 @@ export class WorldScene {
     }
     const hop = hopping ? Math.abs(Math.sin(time * 9)) * 0.45 : 0;
     this.pet.position.y += (hop - this.pet.position.y) * Math.min(1, dt * 18);
+    // Người dài ra khi bật lên, bẹp xuống khi chạm đất; đứng yên thì thở nhẹ
+    const stretch = hopping ? (this.pet.position.y - 0.2) * 0.45 : Math.sin(time * 3) * 0.025;
+    this.pet.scale.set(PET_SCALE * (1 - stretch / 2), PET_SCALE * (1 + stretch), PET_SCALE * (1 - stretch / 2));
   }
 
   /** Trên mỗi con phố, camera nhìn dọc theo phố để hai dãy nhà luôn ở hai bên. */
@@ -420,14 +437,14 @@ export class WorldScene {
     // Chỉ xoay khi đang di chuyển, để hình không tự quay lúc bé đứng yên
     if (this.speed > 0.2) this.cameraYaw += angleDiff(this.desiredYaw(), this.cameraYaw) * ease;
     const narrow = this.camera.aspect < 0.8 ? 1.25 : 1;
-    const back = this.portrait ? -4.6 * narrow : 12.8 * narrow;
-    const up = this.portrait ? 1.9 : 7 * narrow;
+    const back = this.portrait ? -6 : 12.8 * narrow;
+    const up = this.portrait ? 1.7 : 7 * narrow;
     const offset = streetToWorld(this.cameraYaw, -back, 0);
     const goal = new THREE.Vector3(this.position.x + offset.x, up, this.position.z + offset.z);
     this.camera.position.lerp(goal, dt >= 1 ? 1 : 1 - Math.exp(-dt * 7));
     const ahead = streetToWorld(this.cameraYaw, this.portrait ? 0 : 3.5, 0);
-    // Khi chọn quần áo, bảng chọn chiếm nửa dưới màn hình nên nhìn thấp xuống để mặt bé nằm ở nửa trên
-    this.camera.lookAt(this.position.x + ahead.x, this.portrait ? (narrow > 1 ? 0 : 0.6) : 2.9, this.position.z + ahead.z);
+    // Khi chọn quần áo, bảng chọn chiếm nửa dưới màn hình nên nhìn thấp xuống để cả người bé nằm ở nửa trên
+    this.camera.lookAt(this.position.x + ahead.x, this.portrait ? 0 : 2.9, this.position.z + ahead.z);
 
     // Lúc chọn quần áo, nắng chiếu từ phía camera để mặt bé sáng rõ
     const light = this.portrait ? streetToWorld(this.cameraYaw, 26, 10) : { x: 16, z: 22 };
@@ -819,7 +836,11 @@ export class WorldScene {
       if (kit !== 'mushroom') housePaths.add(`${kit}/${model}`);
     });
     const loadAll = async (paths: string[]) => new Map(await Promise.all(paths.map(async (p) => [p, await load(p)] as const)));
-    const [houses, nature, town, fairy, forest] = await Promise.all([
+    const [girl, houses, nature, town, fairy, forest] = await Promise.all([
+      loader.loadAsync(`${ASSET_URL}character/girl.glb`).catch((error: unknown) => {
+        console.error('Không tải được mô hình bé gái, dùng bản vẽ bằng code', error);
+        return null;
+      }),
       loadAll([...housePaths]),
       loadAll(NATURE_MODELS.map((n) => `nature/${n}`)),
       loadImage('town/colormap'),
@@ -827,6 +848,8 @@ export class WorldScene {
       loadImage('nature/forest_texture'),
     ]);
     if (this.disposed) return;
+    this.girlModel = girl;
+    if (girl) this.replaceGirl();
     this.placeHouses(houses, { town, fairy });
     this.placeNature(nature, forest);
   }

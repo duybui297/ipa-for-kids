@@ -4,9 +4,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { WorldLook } from '../../types/world';
 
 export type Vec3 = [number, number, number];
-const SKIN = '#ffe0cc';
+export const SKIN = '#ffe0cc';
 const INK = '#4a3440';
-const BLUSH = '#ffb0b8';
+export const BLUSH = '#ffb0b8';
 
 const sphere = new THREE.SphereGeometry(1, 20, 14);
 /** Bản ít mặt cho chi tiết nhỏ (mắt, nơ, chân...), nhìn không khác mà nhẹ máy hơn nhiều. */
@@ -38,13 +38,13 @@ export const ball = (color: string, position: Vec3, scale: Vec3 | number, rotati
 
 export const vertexColorMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-function toMesh(parts: THREE.BufferGeometry[]) {
+export function toMesh(parts: THREE.BufferGeometry[]) {
   const mesh = new THREE.Mesh(mergeGeometries(parts), vertexColorMaterial);
   mesh.castShadow = true;
   return mesh;
 }
 
-function face(y: number, z: number, spread: number, size: number) {
+export function face(y: number, z: number, spread: number, size: number) {
   const parts: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     parts.push(
@@ -57,7 +57,7 @@ function face(y: number, z: number, spread: number, size: number) {
   return parts;
 }
 
-function bow(color: string, position: Vec3, size: number) {
+export function bow(color: string, position: Vec3, size: number) {
   const [x, y, z] = position;
   return [
     ball(color, [x - size * 0.8, y, z], [size * 0.8, size * 0.6, size * 0.35], [0, 0, -0.35]),
@@ -101,9 +101,12 @@ export interface Girl {
   root: THREE.Group;
   /** Cập nhật dáng đi; `speed` 0–1. */
   animate: (time: number, speed: number, airborne: boolean) => void;
+  /** Reo mừng một lần (chỉ mô hình có xương mới có). */
+  cheer?: () => void;
   dispose: () => void;
 }
 
+/** Bản vẽ hoàn toàn bằng code, dùng khi không tải được mô hình `character/girl.glb`. */
 export function createGirl(look: WorldLook): Girl {
   const root = new THREE.Group();
   const body = new THREE.Group();

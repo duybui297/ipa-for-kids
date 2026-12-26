@@ -4,5 +4,8 @@ Mô hình 3D trong thư mục này là CC0 1.0 (dùng tự do, không bắt bu�
 - fairy/: "Medieval Hexagon Pack" của Kay Lousberg, https://kaylousberg.itch.io/kaykit-medieval-hexagon
 - nature/: cây, bụi, cỏ từ "Forest Nature Pack" của Kay Lousberg (https://kaylousberg.itch.io/kaykit-forest);
   hoa, nấm, hàng rào từ "Nature Kit" của Kenney (https://kenney.nl/assets/nature-kit)
-Lấy từ gói npm @nice2dev/assets-3d-games. Nhân vật, nhà nấm, khinh khí cầu, kẹo mút, pha lê được tự vẽ bằng code.
+- character/girl.glb: thân, tóc từ "Adventurers" (Mage) và động tác từ "Character Animations" của Kay Lousberg
+  (https://kaylousberg.itch.io/kaykit-adventurers, https://kaylousberg.itch.io/kaykit-character-animations);
+  đã bỏ mũ, áo choàng, sách, mắt mũi gốc và xoè gấu váy
+Lấy từ gói npm @nice2dev/assets-3d-games. Khuôn mặt, nơ, kiểu tóc của bé gái, thỏ và các con thú, nhà nấm, khinh khí cầu, kẹo mút, pha lê được tự vẽ bằng code.
 https://creativecommons.org/publicdomain/zero/1.0/
