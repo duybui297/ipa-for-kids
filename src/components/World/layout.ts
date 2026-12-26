@@ -17,8 +17,8 @@ export interface Street {
   /** Góc của phố, 0 = hướng bắc (−Z), tăng theo chiều kim đồng hồ. */
   angle: number;
   length: number;
+  /** Màu chủ đạo, dùng cho biển hiệu, mái nhà và bản đồ. */
   roof: string;
-  blossom: string;
 }
 
 interface PlaceBase {
@@ -49,15 +49,15 @@ export function streetToWorld(angle: number, s: number, t: number) {
   return { x: Math.sin(angle) * s + Math.cos(angle) * t, z: -Math.cos(angle) * s + Math.sin(angle) * t };
 }
 
-const STREET_STYLE: Record<ExamSetCategoryId, { name: string; icon: string; roof: string; blossom: string }> = {
-  monophthong: { name: 'Phố Hoa Đào', icon: '🌸', roof: '#ff9fc0', blossom: '#ffb7d2' },
-  diphthong: { name: 'Phố Bầu Trời', icon: '🎈', roof: '#7cc4f5', blossom: '#a9dcc0' },
-  consonant: { name: 'Phố Mật Ong', icon: '🍯', roof: '#ffc15e', blossom: '#ffd98a' },
-  mixed: { name: 'Phố Kỳ Diệu', icon: '🦄', roof: '#b79cf2', blossom: '#d3bdf7' },
+const STREET_STYLE: Record<ExamSetCategoryId, { name: string; icon: string; roof: string }> = {
+  monophthong: { name: 'Phố Hoa Đào', icon: '🌸', roof: '#ff9fc0' },
+  diphthong: { name: 'Phố Bầu Trời', icon: '🎈', roof: '#7cc4f5' },
+  consonant: { name: 'Phố Bánh Kẹo', icon: '🍭', roof: '#ffb547' },
+  mixed: { name: 'Phố Kỳ Diệu', icon: '🦄', roof: '#b79cf2' },
 };
 
 export const STREETS: Street[] = [
-  { name: 'Phố Học Tập', icon: '📚', angle: 0, length: 58, roof: '#ff9d8a', blossom: '#9fdc9a' },
+  { name: 'Phố Học Tập', icon: '📚', angle: 0, length: 58, roof: '#ff9d8a' },
   ...EXAM_SET_CATEGORIES.map((c, i) => ({
     ...STREET_STYLE[c.id],
     angle: angleOf(i + 1),

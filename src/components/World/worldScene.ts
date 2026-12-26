@@ -2,19 +2,27 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldLook } from '../../types/world';
+import {
+  addFoodHouseFront, createBalloon, createBunting, createMushroomHouse, createRainbow, crystalGeometry, lampGeometry, lollipopGeometry,
+} from './decor';
+import { drawSign, fairyPalette, grassTexture, leafPalette, pavingTexture, petalTexture, recolor, townPalette } from './textures';
+import { HouseKit, LANDMARKS, THEMES } from './themes';
 import { AnimalKind, Girl, createAnimalGeometry, createGirl, vertexColorMaterial } from './characters';
 import { PLACES, PLAZA_RADIUS, Place, ROAD_HALF_WIDTH, STREETS, TOWN_RADIUS, getPlace, streetToWorld } from './layout';
 
 const ASSET_URL = `${import.meta.env.BASE_URL}world/`;
-const HOUSE_MODELS = ['a', 'c', 'd', 'g', 'j', 'k', 'l', 'r', 's', 'u'];
 const NATURE_MODELS = [
-  'tree-default', 'tree-fat', 'tree-oak', 'flower-red-a', 'flower-purple-a', 'flower-yellow-a', 'fence-simple', 'plant-bush', 'mushroom-red-group',
-] as const;
-type NatureModel = (typeof NATURE_MODELS)[number];
+  'tree-1-a', 'tree-1-b', 'tree-1-c', 'tree-3-b', 'tree-5-b', 'tree-7-b', 'bush-1-d', 'bush-1-f', 'grass',
+  'flower-red-a', 'flower-purple-a', 'flower-yellow-a', 'fence-simple', 'mushroom-red-group',
+];
+const PARTY_COLORS = ['#ff8fb8', '#ffd76a', '#7fd6a4', '#7cc4f5', '#b79cf2'];
 
 const WALK_SPEED = 9;
 const PLAYER_RADIUS = 0.6;
 const DOOR_RANGE = 3.4;
+const HOUSE_TURN = 0.55;
+/** Phần chân nhọn chìm xuống đất để món ăn đứng vững như một ngôi nhà. */
+const SUNK_MODELS: Record<string, number> = { strawberry: 0.24 };
 const GRAVITY = 24;
 const MOVE_KEYS: Record<string, [number, number]> = {
   ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1],
@@ -46,11 +54,20 @@ function seededRandom(seed: number) {
   };
 }
 
+function nearestStreet(x: number, z: number) {
+  const bearing = Math.atan2(x, -z);
+  let best = 0;
+  STREETS.forEach((s, i) => {
+    if (Math.abs(angleDiff(s.angle, bearing)) < Math.abs(angleDiff(STREETS[best].angle, bearing))) best = i;
+  });
+  return best;
+}
+
 export class WorldScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.5, 260);
-  private readonly sun = new THREE.DirectionalLight('#fff3dc', 1.75);
+  private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.5, 420);
+  private readonly sun = new THREE.DirectionalLight('#fff1dc', 2.05);
   private readonly resizeObserver: ResizeObserver;
   private readonly timer = new THREE.Timer();
 
@@ -76,12 +93,20 @@ export class WorldScene {
   private readonly signs = new Map<string, { sprite: THREE.Sprite; key: string }>();
   private readonly npcs: THREE.Mesh[] = [];
   private readonly clouds: THREE.Object3D[] = [];
+  private readonly balloons: THREE.Object3D[] = [];
+  private readonly streetSigns: THREE.Sprite[] = [];
+  private readonly fountainDrops = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.1, 8, 6),
+    new THREE.MeshBasicMaterial({ color: '#dff6ff' }),
+    70
+  );
   private readonly targetMarker = this.createTargetMarker();
   private readonly tapRing = new THREE.Mesh(
     new THREE.RingGeometry(0.45, 0.62, 28).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })
   );
   private petals!: THREE.Points;
+  private foodMaterial?: THREE.MeshLambertMaterial;
 
   constructor(private readonly container: HTMLElement, look: WorldLook, private readonly callbacks: WorldSceneCallbacks) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -91,8 +116,8 @@ export class WorldScene {
     container.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color('#bfe8ff');
-    this.scene.fog = new THREE.Fog('#d9f1ff', 45, 135);
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#ffe6ee', 1.7));
+    this.scene.fog = new THREE.Fog('#dff3ff', 60, 190);
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#ffeef2', 1.85));
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
@@ -102,7 +127,9 @@ export class WorldScene {
 
     this.buildGround();
     this.buildFountain();
+    this.buildSky();
     this.buildClouds();
+    this.buildStreetDecor();
     this.buildPetals();
     this.buildNpcs();
     this.tapRing.visible = false;
@@ -203,7 +230,7 @@ export class WorldScene {
         sprite.scale.set(isHouse ? 3.4 : 5, isHouse ? 1.7 : 1.5, 1);
         // Toà nhà lớn che mất biển trên mái khi lại gần, nên treo biển ngang tầm mắt phía trước nhà
         if (isHouse) sprite.position.set(place.x, place.scale * 1.16 + 1.6, place.z);
-        else sprite.position.set((place.x + place.door.x) / 2, 4.4, (place.z + place.door.z) / 2);
+        else sprite.position.set(THREE.MathUtils.lerp(place.x, place.door.x, 0.72), 4.4, THREE.MathUtils.lerp(place.z, place.door.z, 0.72));
         sprite.userData.placeId = place.id;
         this.scene.add(sprite);
         this.pickables.push(sprite);
@@ -255,6 +282,12 @@ export class WorldScene {
     this.clouds.forEach((c, i) => {
       c.position.x = ((c.position.x + 130 + dt * (0.8 + (i % 3) * 0.3)) % 260) - 130;
     });
+    this.balloons.forEach((b, i) => {
+      b.position.y = (b.userData.baseY as number) + Math.sin(time * 0.5 + i * 1.9) * 1.6;
+      b.rotation.y = time * 0.12 + i;
+    });
+    for (const sign of this.streetSigns) sign.visible = sign.position.distanceToSquared(this.camera.position) > 150;
+    this.animateFountain(time);
     this.targetMarker.rotation.y = time * 1.6;
     this.targetMarker.children[0].position.y = 3.6 + Math.sin(time * 3.2) * 0.3;
     this.animatePetals(dt, time);
@@ -379,10 +412,7 @@ export class WorldScene {
   private desiredYaw() {
     const r = Math.hypot(this.position.x, this.position.z);
     if (r < PLAZA_RADIUS - 2) return 0;
-    const bearing = Math.atan2(this.position.x, -this.position.z);
-    return STREETS.reduce((best, s) =>
-      Math.abs(angleDiff(s.angle, bearing)) < Math.abs(angleDiff(best.angle, bearing)) ? s : best
-    ).angle;
+    return STREETS[nearestStreet(this.position.x, this.position.z)].angle;
   }
 
   private updateCamera(dt: number) {
@@ -390,14 +420,14 @@ export class WorldScene {
     // Chỉ xoay khi đang di chuyển, để hình không tự quay lúc bé đứng yên
     if (this.speed > 0.2) this.cameraYaw += angleDiff(this.desiredYaw(), this.cameraYaw) * ease;
     const narrow = this.camera.aspect < 0.8 ? 1.25 : 1;
-    const back = this.portrait ? -4.6 * narrow : 12.5 * narrow;
-    const up = this.portrait ? 1.9 : 8.2 * narrow;
+    const back = this.portrait ? -4.6 * narrow : 12.8 * narrow;
+    const up = this.portrait ? 1.9 : 7 * narrow;
     const offset = streetToWorld(this.cameraYaw, -back, 0);
     const goal = new THREE.Vector3(this.position.x + offset.x, up, this.position.z + offset.z);
     this.camera.position.lerp(goal, dt >= 1 ? 1 : 1 - Math.exp(-dt * 7));
     const ahead = streetToWorld(this.cameraYaw, this.portrait ? 0 : 3.5, 0);
     // Khi chọn quần áo, bảng chọn chiếm nửa dưới màn hình nên nhìn thấp xuống để mặt bé nằm ở nửa trên
-    this.camera.lookAt(this.position.x + ahead.x, this.portrait ? (narrow > 1 ? 0 : 0.6) : 1.7, this.position.z + ahead.z);
+    this.camera.lookAt(this.position.x + ahead.x, this.portrait ? (narrow > 1 ? 0 : 0.6) : 2.9, this.position.z + ahead.z);
 
     // Lúc chọn quần áo, nắng chiếu từ phía camera để mặt bé sáng rõ
     const light = this.portrait ? streetToWorld(this.cameraYaw, 26, 10) : { x: 16, z: 22 };
@@ -511,13 +541,22 @@ export class WorldScene {
   }
 
   private buildGround() {
-    this.flat(new THREE.CircleGeometry(400, 48), '#8fd8f2', -1.2).receiveShadow = false;
-    this.flat(new THREE.CircleGeometry(TOWN_RADIUS + 5, 72), '#fbeac4', -0.5);
-    this.flat(new THREE.CircleGeometry(TOWN_RADIUS, 72), '#b5e6a2', 0);
-    this.flat(new THREE.CircleGeometry(PLAZA_RADIUS + 0.7, 56), '#ffffff', 0.05);
+    const rng = seededRandom(3);
+    this.flat(new THREE.CircleGeometry(500, 48), '#86d6f0', -1.2).receiveShadow = false;
+    this.flat(new THREE.CircleGeometry(TOWN_RADIUS + 8, 72), '#c9f1fb', -0.9);
+    this.flat(new THREE.CircleGeometry(TOWN_RADIUS + 5, 72), '#fdebc4', -0.5);
+    const grass = grassTexture(rng);
+    grass.repeat.set(17, 17);
+    (this.flat(new THREE.CircleGeometry(TOWN_RADIUS, 72), '#ffffff', 0).material as THREE.MeshLambertMaterial).map = grass;
 
-    const dashes: THREE.BufferGeometry[] = [];
-    for (const street of STREETS) {
+    const paving = pavingTexture();
+    paving.repeat.set(0.16, 0.16);
+    const paved = (geometry: THREE.BufferGeometry, color: string, y: number) => {
+      const mesh = this.flat(geometry, color, y);
+      (mesh.material as THREE.MeshLambertMaterial).map = paving;
+      return mesh;
+    };
+    STREETS.forEach((street, i) => {
       const shape = (half: number, end: number) => {
         const s = new THREE.Shape();
         s.moveTo(-half, 8);
@@ -526,17 +565,116 @@ export class WorldScene {
         s.lineTo(half, 8);
         return new THREE.ShapeGeometry(s, 20);
       };
-      this.flat(shape(ROAD_HALF_WIDTH + 0.7, street.length), '#ffffff', 0.05).rotation.y = -street.angle;
-      this.flat(shape(ROAD_HALF_WIDTH, street.length), '#ffe9d6', 0.1).rotation.y = -street.angle;
-      for (let s = PLAZA_RADIUS + 3; s < street.length; s += 3) {
-        const p = streetToWorld(street.angle, s, 0);
-        dashes.push(new THREE.CircleGeometry(0.28, 12).rotateX(-Math.PI / 2).translate(p.x, 0.15, p.z));
-      }
+      this.flat(shape(ROAD_HALF_WIDTH + 0.7, street.length), THEMES[i].edge, 0.05).rotation.y = -street.angle;
+      paved(shape(ROAD_HALF_WIDTH, street.length), THEMES[i].road, 0.1).rotation.y = -street.angle;
+    });
+    this.flat(new THREE.CircleGeometry(PLAZA_RADIUS + 0.7, 56), '#ffffff', 0.06);
+    // ShapeGeometry có UV theo mét nên gạch ở quảng trường to bằng gạch trên phố
+    const disc = (radius: number) => new THREE.ShapeGeometry(new THREE.Shape().absarc(0, 0, radius, 0, Math.PI * 2), 40);
+    paved(disc(PLAZA_RADIUS), '#ffe6d4', 0.13);
+    // Vòng cánh hoa nhiều màu quanh đài phun nước
+    const petals = 20;
+    for (let i = 0; i < petals; i++) {
+      const a = (i / petals) * Math.PI * 2;
+      const petal = this.flat(new THREE.CircleGeometry(1, 20).scale(0.95, 1.5, 1), PARTY_COLORS[i % PARTY_COLORS.length], 0.17);
+      Object.assign(petal.material, { transparent: true, opacity: 0.55 });
+      petal.position.x = Math.sin(a) * 8.6;
+      petal.position.z = Math.cos(a) * 8.6;
+      petal.rotation.y = a;
     }
-    const dashMesh = new THREE.Mesh(mergeGeometries(dashes), new THREE.MeshLambertMaterial({ color: '#ffb9cb' }));
-    this.scene.add(dashMesh);
-    this.flat(new THREE.CircleGeometry(PLAZA_RADIUS, 56), '#ffe9d6', 0.12);
-    this.flat(new THREE.RingGeometry(8.4, 9.2, 56), '#ffcad8', 0.16);
+  }
+
+  private buildSky() {
+    // Vòm trời chuyển màu từ xanh xuống hồng kem ở chân trời
+    const geometry = new THREE.SphereGeometry(380, 32, 24);
+    const y = geometry.attributes.position;
+    const [top, middle, low] = ['#7cc8fb', '#c4e9ff', '#ffeaf0'].map((c) => new THREE.Color(c));
+    const colors = new Float32Array(y.count * 3);
+    for (let i = 0; i < y.count; i++) {
+      const h = Math.max(0, y.getY(i) / 380);
+      const color = h < 0.22 ? low.clone().lerp(middle, h / 0.22) : middle.clone().lerp(top, Math.min(1, (h - 0.22) / 0.45));
+      color.toArray(colors, i * 3);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    this.scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
+
+    // Cầu vồng ở cuối Phố Học Tập và ở phía đối diện, nên từ quảng trường luôn thấy một cái
+    const rainbow = createRainbow();
+    rainbow.position.set(18, -12, -185);
+    const back = rainbow.clone();
+    back.position.set(-10, -12, 185);
+    this.scene.add(rainbow, back);
+
+    // Đảo đồi xa ngoài biển
+    const rng = seededRandom(19);
+    const hill = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    const hillColors = ['#a8dfa0', '#f7c4d8', '#b9e4c0', '#cfc2f3', '#ffe0a6'];
+    const hills = new THREE.InstancedMesh(hill, new THREE.MeshLambertMaterial(), 26);
+    for (let i = 0; i < hills.count; i++) {
+      const a = ((i + rng() * 0.6) / hills.count) * Math.PI * 2;
+      const r = 142 + rng() * 34;
+      const size = 14 + rng() * 14;
+      hills.setMatrixAt(i, new THREE.Matrix4().makeScale(size, size * (0.5 + rng() * 0.5), size).setPosition(Math.sin(a) * r, -1.3, Math.cos(a) * r));
+      hills.setColorAt(i, new THREE.Color(hillColors[i % hillColors.length]));
+    }
+    this.scene.add(hills);
+
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.31;
+      const r = 62 + (i % 3) * 22;
+      const balloon = createBalloon(PARTY_COLORS[i % 5], i % 2 ? '#fff6ee' : PARTY_COLORS[(i + 2) % 5]);
+      balloon.position.set(Math.sin(a) * r, 0, Math.cos(a) * r);
+      balloon.userData.baseY = 19 + (i % 4) * 4;
+      balloon.scale.setScalar(1 + (i % 3) * 0.25);
+      this.balloons.push(balloon);
+      this.scene.add(balloon);
+    }
+  }
+
+  /** Cổng cờ có tên phố, dây cờ, đèn đường và đồ trang trí riêng của từng phố. */
+  private buildStreetDecor() {
+    const edge = ROAD_HALF_WIDTH + 1.15;
+    const lamps: THREE.Matrix4[] = [];
+    const themed: Record<number, THREE.BufferGeometry[]> = {
+      3: [lollipopGeometry('#ff8fb8', '#ffffff'), lollipopGeometry('#8fdcc4', '#fff3b0'), lollipopGeometry('#b79cf2', '#ffd1e3')],
+      4: [crystalGeometry('#b79cf2', '#8fd0ff'), crystalGeometry('#ff9fd0', '#ffd98a')],
+    };
+    STREETS.forEach((street, i) => {
+      const at = (s: number, t: number) => {
+        const p = streetToWorld(street.angle, s, t);
+        return new THREE.Matrix4().makeRotationY(-street.angle).setPosition(p.x, 0, p.z);
+      };
+      for (let s = PLAZA_RADIUS + 3.5; s < street.length; s += 25.5) {
+        const bunting = createBunting(edge, PARTY_COLORS);
+        bunting.applyMatrix4(at(s, 0));
+        this.scene.add(bunting);
+      }
+      const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawSign({ kind: 'street', street: i, icon: street.icon, name: street.name }) }));
+      const p = streetToWorld(street.angle, PLAZA_RADIUS + 3.5, 0);
+      sign.position.set(p.x, 8.4, p.z);
+      sign.scale.set(6.4, 1.9, 1);
+      this.streetSigns.push(sign);
+      this.scene.add(sign);
+
+      const decor = themed[i];
+      const spots: THREE.Matrix4[] = [];
+      let side = 1;
+      for (let s = PLAZA_RADIUS + 14.2; s < street.length; s += 8.5, side = -side) {
+        lamps.push(at(s, side * edge));
+        spots.push(at(s, -side * (edge + 0.3)));
+      }
+      decor?.forEach((geometry, k) => this.addInstanced(geometry, vertexColorMaterial, spots.filter((_, j) => j % decor.length === k)));
+    });
+    this.addInstanced(lampGeometry(), vertexColorMaterial, lamps);
+  }
+
+  private addInstanced(geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[], castShadow = true) {
+    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    return mesh;
   }
 
   private buildFountain() {
@@ -560,6 +698,19 @@ export class WorldScene {
     add(bowl(1.6, 0.5), '#ffd3df', 2.1);
     add(new THREE.CylinderGeometry(1.36, 1.36, 0.08, 28), '#8edcf7', 2.52);
     add(new THREE.SphereGeometry(0.42, 20, 14), '#ffd76a', 3);
+    this.fountainDrops.frustumCulled = false;
+    this.scene.add(this.fountainDrops);
+  }
+
+  private animateFountain(time: number) {
+    const matrix = new THREE.Matrix4();
+    for (let i = 0; i < this.fountainDrops.count; i++) {
+      const t = (time * 0.75 + i / 7) % 1;
+      const a = ((i % 10) / 10) * Math.PI * 2;
+      const r = 0.2 + t * 2.3;
+      this.fountainDrops.setMatrixAt(i, matrix.makeScale(1, 1.4, 1).setPosition(Math.sin(a) * r, 3.3 + t * 2.6 - t * t * 5, Math.cos(a) * r));
+    }
+    this.fountainDrops.instanceMatrix.needsUpdate = true;
   }
 
   private buildClouds() {
@@ -651,71 +802,122 @@ export class WorldScene {
 
   private async loadModels() {
     const loader = new GLTFLoader();
-    const load = async (name: string) => (await loader.loadAsync(`${ASSET_URL}${name}.glb`)).scene;
     // Thiếu một mô hình thì thị trấn vẫn chơi được, nên chỉ ghi log chứ không dừng game
-    const settle = async (names: readonly string[]) => {
-      const results = await Promise.allSettled(names.map(load));
-      return results.map((r, i) => {
-        if (r.status === 'rejected') console.error(`Không tải được mô hình ${names[i]}`, r.reason);
-        return r.status === 'fulfilled' ? r.value : null;
-      });
+    const load = async (path: string) => {
+      try {
+        return (await loader.loadAsync(`${ASSET_URL}${path}.glb`)).scene;
+      } catch (error) {
+        console.error(`Không tải được mô hình ${path}`, error);
+        return null;
+      }
     };
-    const [houses, bigHouses, nature, palette] = await Promise.all([
-      settle(HOUSE_MODELS.map((m) => `house-${m}`)),
-      settle(['house-e', 'house-t']),
-      settle(NATURE_MODELS),
-      new THREE.ImageLoader().loadAsync(`${ASSET_URL}colormap.png`).catch(() => null),
+    const loadImage = (path: string) => new THREE.ImageLoader().loadAsync(`${ASSET_URL}${path}.png`).catch(() => null);
+
+    const housePaths = new Set<string>();
+    PLACES.forEach((place) => {
+      const { kit, model } = this.houseDesign(place);
+      if (kit !== 'mushroom') housePaths.add(`${kit}/${model}`);
+    });
+    const loadAll = async (paths: string[]) => new Map(await Promise.all(paths.map(async (p) => [p, await load(p)] as const)));
+    const [houses, nature, town, fairy, forest] = await Promise.all([
+      loadAll([...housePaths]),
+      loadAll(NATURE_MODELS.map((n) => `nature/${n}`)),
+      loadImage('town/colormap'),
+      loadImage('fairy/hexagons_medieval'),
+      loadImage('nature/forest_texture'),
     ]);
     if (this.disposed) return;
-    this.placeHouses(houses, bigHouses, palette);
-    this.placeNature(Object.fromEntries(NATURE_MODELS.map((n, i) => [n, nature[i]])) as Record<NatureModel, THREE.Group | null>);
+    this.placeHouses(houses, { town, fairy });
+    this.placeNature(nature, forest);
   }
 
-  private placeHouses(houses: (THREE.Group | null)[], bigHouses: (THREE.Group | null)[], palette: HTMLImageElement | null) {
-    const materials = STREETS.map(
-      (s) => new THREE.MeshLambertMaterial(palette ? { map: recolorPalette(palette, s.roof) } : { color: s.roof })
-    );
-    const shopMaterial = new THREE.MeshLambertMaterial(palette ? { map: recolorPalette(palette, '#ff7fb0') } : { color: '#ff7fb0' });
-    PLACES.forEach((place, i) => {
-      const list = place.kind === 'house' ? houses : bigHouses;
-      const model = list[(i * 3 + place.street) % list.length];
-      if (!model) return;
-      const house = model.clone();
-      house.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return;
-        o.material = place.kind === 'shop' ? shopMaterial : materials[place.street];
-        o.castShadow = true;
-        o.receiveShadow = true;
-      });
+  private houseDesign(place: Place): { kit: HouseKit; model: string; width: number; height: number; colors: [string, string] } {
+    if (place.kind !== 'house') return LANDMARKS[place.id];
+    const theme = THEMES[place.street];
+    const i = place.number - 1;
+    const { kit, models } = theme.houses[i % theme.houses.length];
+    // Hai bên đường lệch màu nhau để không có hai nhà cạnh nhau giống hệt
+    return { kit, model: models[i % models.length], width: 5.4, height: 6.4, colors: theme.colors[(i + (i >> 1)) % theme.colors.length] };
+  }
+
+  private placeHouses(models: Map<string, THREE.Group | null>, palettes: { town: HTMLImageElement | null; fairy: HTMLImageElement | null }) {
+    const materials = new Map<string, THREE.Material>();
+    const materialFor = (kit: 'town' | 'fairy', colors: [string, string]) => {
+      const key = `${kit}${colors.join()}`;
+      let material = materials.get(key);
+      if (!material) {
+        const image = palettes[kit];
+        const palette = kit === 'town' ? townPalette : fairyPalette;
+        material = new THREE.MeshLambertMaterial(image ? { map: recolor(image, palette(...colors)) } : { color: colors[0] });
+        materials.set(key, material);
+      }
+      return material;
+    };
+
+    for (const place of PLACES) {
+      const { kit, model, width, height, colors } = this.houseDesign(place);
+      const house = new THREE.Group();
+      if (kit === 'mushroom') {
+        house.add(createMushroomHouse(...colors));
+      } else {
+        const source = models.get(`${kit}/${model}`);
+        if (!source) continue;
+        const body = source.clone();
+        // Mỗi bộ mô hình một tỉ lệ khác nhau: co về vừa lô đất, đặt chân nhà đúng giữa
+        const box = new THREE.Box3().setFromObject(body);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const fit = Math.min(width / Math.max(size.x, size.z), height / size.y);
+        body.scale.multiplyScalar(fit);
+        body.position.set(-center.x * fit, (-box.min.y - size.y * (SUNK_MODELS[model] ?? 0)) * fit, -center.z * fit);
+        body.traverse((o) => {
+          if (!(o instanceof THREE.Mesh)) return;
+          o.castShadow = true;
+          o.receiveShadow = true;
+          if (kit === 'food') {
+            const map = (o.material as THREE.MeshStandardMaterial).map;
+            o.material = this.foodMaterial ??= new THREE.MeshLambertMaterial({ map });
+          } else {
+            o.material = materialFor(kit, colors);
+          }
+        });
+        house.add(body);
+        if (kit === 'food') {
+          const front = addFoodHouseFront(body, size.y * fit, (size.x * fit) / 2);
+          if (front) house.add(front);
+        }
+      }
       house.position.set(place.x, 0, place.z);
-      house.rotation.y = place.rotation;
-      house.scale.setScalar(place.scale);
+      // Xoay nhà nhìn chéo về phía quảng trường để bé thấy mặt trước khi đi dọc phố
+      const { angle } = STREETS[place.street];
+      const side = Math.sign(Math.cos(angle) * place.x + Math.sin(angle) * place.z);
+      house.rotation.y = place.rotation + (place.kind === 'shop' ? 0 : side * HOUSE_TURN);
       house.userData.placeId = place.id;
       this.pickables.push(house);
       this.scene.add(house);
-    });
+    }
   }
 
-  private placeNature(models: Record<NatureModel, THREE.Group | null>) {
+  private placeNature(models: Map<string, THREE.Group | null>, forest: HTMLImageElement | null) {
     const rng = seededRandom(42);
-    const spots = new Map<NatureModel, { x: number; z: number; scale: number; rotation: number; tint?: string }[]>();
-    const add = (name: NatureModel, x: number, z: number, scale: number, rotation = rng() * 6.28, tint?: string) => {
-      const list = spots.get(name) ?? [];
-      list.push({ x, z, scale, rotation, tint });
-      spots.set(name, list);
+    /** Khoá là `mô hình|màu lá|phố`; màu rỗng = giữ màu gốc. Tách theo phố để phần khuất camera không phải vẽ. */
+    const spots = new Map<string, THREE.Matrix4[]>();
+    const add = (name: string, x: number, z: number, scale: number, rotation = rng() * 6.28, leaf = '') => {
+      const key = `${name}|${leaf}|${nearestStreet(x, z)}`;
+      const list = spots.get(key) ?? [];
+      list.push(new THREE.Matrix4().makeRotationY(rotation).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, 0, z));
+      spots.set(key, list);
     };
+    const pick = <T>(list: readonly T[]) => list[Math.floor(rng() * list.length)];
     const isFree = (x: number, z: number, gap: number) =>
       Math.hypot(x, z) > PLAZA_RADIUS + 1.5 &&
       PLACES.every((p) => Math.hypot(p.x - x, p.z - z) > p.radius + gap && Math.hypot(p.door.x - x, p.door.z - z) > 3) &&
       STREETS.every((s) => {
         const along = Math.sin(s.angle) * x - Math.cos(s.angle) * z;
         const across = Math.cos(s.angle) * x + Math.sin(s.angle) * z;
-        return along < 0 || along > s.length + 5 || Math.abs(across) > ROAD_HALF_WIDTH + 0.9 + gap * 0.4;
+        return along < 0 || along > s.length + 5 || Math.abs(across) > ROAD_HALF_WIDTH + 0.9 + gap * 0.6;
       });
-    const nearestStreet = (x: number, z: number) => {
-      const bearing = Math.atan2(x, -z);
-      return STREETS.reduce((a, b) => (Math.abs(angleDiff(b.angle, bearing)) < Math.abs(angleDiff(a.angle, bearing)) ? b : a));
-    };
+    const themeAt = (x: number, z: number) => THEMES[nearestStreet(x, z)];
     const scatter = (count: number, gap: number, place: (x: number, z: number) => void) => {
       for (let i = 0; i < count; i++) {
         const a = rng() * Math.PI * 2;
@@ -725,138 +927,68 @@ export class WorldScene {
         if (isFree(x, z, gap)) place(x, z);
       }
     };
-    const trees: NatureModel[] = ['tree-default', 'tree-fat', 'tree-oak'];
-    scatter(300, 1.7, (x, z) => add(trees[Math.floor(rng() * 3)], x, z, 2.6 + rng() * 1.4, undefined, nearestStreet(x, z).blossom));
-    const flowers: NatureModel[] = ['flower-red-a', 'flower-purple-a', 'flower-yellow-a'];
-    scatter(480, 0.3, (x, z) => add(flowers[Math.floor(rng() * 3)], x, z, 2.6 + rng()));
-    scatter(110, 0.6, (x, z) => add('plant-bush', x, z, 3 + rng() * 1.5));
+    scatter(330, 2, (x, z) => {
+      const theme = themeAt(x, z);
+      add(pick(theme.trees), x, z, 1 + rng() * 0.55, undefined, pick(theme.leaves));
+    });
+    const flowers = ['flower-red-a', 'flower-purple-a', 'flower-yellow-a'];
+    // Hoa mọc thành khóm cho giống vườn thật
+    scatter(170, 0.8, (x, z) => {
+      const kind = pick(flowers);
+      for (let i = 0; i < 4; i++) add(kind, x + (rng() - 0.5) * 1.5, z + (rng() - 0.5) * 1.5, 2.2 + rng() * 1.2);
+    });
+    scatter(120, 1, (x, z) => add(pick(['bush-1-d', 'bush-1-f']), x, z, 0.9 + rng() * 0.6, undefined, pick(themeAt(x, z).leaves)));
+    scatter(650, 0.3, (x, z) => add('grass', x, z, 0.8 + rng() * 0.6, undefined, '#a4dd86'));
     scatter(50, 0.4, (x, z) => add('mushroom-red-group', x, z, 2.4 + rng()));
-    // Vòng hoa quanh đài phun nước và hàng rào giữa các nhà
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * Math.PI * 2;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
       add(flowers[i % 3], Math.sin(a) * 4.5, Math.cos(a) * 4.5, 2.6);
     }
     for (const place of PLACES) {
-      if (place.kind !== 'house') continue;
+      // Bụi cây hai bên cửa nhà
+      const theme = THEMES[place.street];
+      const reach = place.radius * 0.95;
+      for (const side of [-1, 1]) {
+        const x = place.x + Math.sin(place.rotation) * reach + Math.cos(place.rotation) * side * place.radius * 0.72;
+        const z = place.z + Math.cos(place.rotation) * reach - Math.sin(place.rotation) * side * place.radius * 0.72;
+        add('bush-1-d', x, z, 0.75, undefined, theme.leaves[side > 0 ? 0 : 1]);
+      }
+      if (place.kind !== 'house' || place.street !== 1) continue;
       const { angle } = STREETS[place.street];
       const along = Math.sin(angle) * place.x - Math.cos(angle) * place.z;
       const side = Math.sign(Math.cos(angle) * place.x + Math.sin(angle) * place.z);
-      const p = streetToWorld(angle, along + 4.25, side * (ROAD_HALF_WIDTH + 2));
+      const p = streetToWorld(angle, along + 4.25, side * (ROAD_HALF_WIDTH + 2.4));
       add('fence-simple', p.x, p.z, 2.4, -angle);
     }
 
-    const matrix = new THREE.Matrix4();
-    const up = new THREE.Vector3(0, 1, 0);
-    for (const [name, list] of spots) {
-      const model = models[name];
+    const leafMaterials = new Map<string, THREE.Material>();
+    const leafMaterial = (leaf: string) => {
+      let material = leafMaterials.get(leaf);
+      if (!material) {
+        material = new THREE.MeshLambertMaterial(forest ? { map: recolor(forest, leafPalette(leaf)) } : { color: leaf });
+        leafMaterials.set(leaf, material);
+      }
+      return material;
+    };
+    for (const [key, matrices] of spots) {
+      const [name, leaf] = key.split('|');
+      const model = models.get(`nature/${name}`);
       if (!model) continue;
       model.updateMatrixWorld(true);
       model.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const source = o.material as THREE.MeshStandardMaterial;
-        const isLeaf = source.name === 'leafsGreen';
-        const color = isLeaf ? '#ffffff' : (NATURE_COLORS[source.name] ?? `#${source.color.getHexString()}`);
-        const mesh = new THREE.InstancedMesh(o.geometry, new THREE.MeshLambertMaterial({ color }), list.length);
-        list.forEach((spot, i) => {
-          matrix.compose(
-            new THREE.Vector3(spot.x, 0, spot.z),
-            new THREE.Quaternion().setFromAxisAngle(up, spot.rotation),
-            new THREE.Vector3().setScalar(spot.scale)
-          );
-          mesh.setMatrixAt(i, matrix.multiply(o.matrixWorld));
-          if (isLeaf) mesh.setColorAt(i, new THREE.Color(spot.tint));
-        });
-        mesh.castShadow = name.startsWith('tree') || name === 'fence-simple';
-        mesh.receiveShadow = true;
-        this.scene.add(mesh);
+        const material = leaf
+          ? leafMaterial(leaf)
+          : new THREE.MeshLambertMaterial({ color: NATURE_COLORS[source.name] ?? source.color });
+        const casts = name.startsWith('tree') || name.startsWith('bush') || name === 'fence-simple';
+        this.addInstanced(o.geometry, material, matrices.map((m) => m.clone().multiply(o.matrixWorld)), casts);
       });
     }
   }
 }
 
 const NATURE_COLORS: Record<string, string> = {
-  woodBark: '#c99a7c', wood: '#ffffff', woodDark: '#ffe3ea', grass: '#8fd28a',
+  wood: '#ffffff', woodDark: '#ffe3ea', grass: '#8fd28a',
   colorRed: '#ff8fae', colorPurple: '#c3a2f5', colorYellow: '#ffd76a', _defaultMat: '#fff6e8',
 };
-
-/** Bảng màu gốc có mái xanh lá và viền xám đậm; đổi sang màu mái của phố và viền nâu hồng cho dịu. */
-function recolorPalette(image: HTMLImageElement, roof: string) {
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(image, 0, 0);
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const roofColor = new THREE.Color(roof).convertLinearToSRGB();
-  const d = pixels.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
-    const light = (r + g + b) / 3;
-    const saturation = Math.max(r, g, b) - Math.min(r, g, b);
-    let target: [number, number, number] | null = null;
-    let shade = 1;
-    if (g > r + 25 && g > b + 15) {
-      target = [roofColor.r * 255, roofColor.g * 255, roofColor.b * 255];
-      shade = Math.min(1.08, 0.55 + light / 300);
-    } else if (saturation < 50 && light < 165) {
-      target = [238, 198, 188];
-      shade = 0.72 + light / 350;
-    }
-    if (target) for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, target[c] * shade);
-  }
-  ctx.putImageData(pixels, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.flipY = false;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function petalTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 32;
-  const ctx = canvas.getContext('2d')!;
-  ctx.translate(16, 16);
-  ctx.rotate(0.6);
-  ctx.fillStyle = '#ffc4d8';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 13, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function drawSign(place: Place, stars?: number) {
-  const isHouse = place.kind === 'house';
-  const canvas = document.createElement('canvas');
-  canvas.width = isHouse ? 256 : 512;
-  canvas.height = isHouse ? 128 : 152;
-  const { width: w, height: h } = canvas;
-  const ctx = canvas.getContext('2d')!;
-  const done = stars === 3;
-  ctx.fillStyle = done ? '#fff3bf' : '#ffffff';
-  ctx.strokeStyle = done ? '#ffc53d' : STREETS[place.street].roof;
-  ctx.lineWidth = 9;
-  ctx.beginPath();
-  ctx.roundRect(8, 8, w - 16, h - 16, 44);
-  ctx.fill();
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#5a3d4c';
-  if (isHouse) {
-    ctx.font = '800 46px Quicksand, Nunito, sans-serif';
-    ctx.fillText(`${place.icon} ${place.number}`, w / 2, 45);
-    ctx.font = '30px sans-serif';
-    for (let i = 0; i < 3; i++) {
-      ctx.globalAlpha = i < (stars ?? 0) ? 1 : 0.22;
-      ctx.fillText('⭐', w / 2 + (i - 1) * 42, 92);
-    }
-  } else {
-    ctx.font = '800 50px Quicksand, Nunito, sans-serif';
-    ctx.fillText(`${place.icon} ${place.name}`, w / 2, h / 2 + 3, w - 50);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}

@@ -87,7 +87,9 @@ Thị trấn 3D (three.js, chỉ tải khi mở tab). Nội dung lấy hoàn to�
 - **Lưu:** `AppProgress.world`, đi cùng localStorage và Supabase, không cần migration. `coinsEarned` chỉ tăng; khi làm
   cửa hàng hãy lưu riêng xu đã tiêu, vì khi gộp hai máy ta lấy giá trị lớn hơn.
 - `worldScene.ts` (cảnh, điều khiển, camera), `characters.ts` (bé gái và thú, tự vẽ bằng code).
-  Mô hình nhà, cây trong `public/world/` là CC0 của Kenney (`CREDITS.txt`).
+  Mô hình trong `public/world/` là CC0 của Kenney và KayKit (`CREDITS.txt`).
+- **Hình ảnh:** `themes.ts` chọn kiểu nhà, màu, cây của từng phố (Hoa Đào = nhà phố, Bầu Trời = làng cổ tích, Bánh Kẹo = món ăn
+  khổng lồ, Kỳ Diệu = nhà nấm). `decor.ts` vẽ nhà nấm, khinh khí cầu, cầu vồng, dây cờ; `textures.ts` đổi bảng màu và vẽ gạch, cỏ.
 - **Chưa làm:** Tiệm Quà mới chỉ là chỗ giữ sẵn, chưa đổi được xu.
 
 ## 4. Sao, huy hiệu và tiến độ

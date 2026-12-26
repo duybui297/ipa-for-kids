@@ -3,14 +3,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldLook } from '../../types/world';
 
-type Vec3 = [number, number, number];
+export type Vec3 = [number, number, number];
 const SKIN = '#ffe0cc';
 const INK = '#4a3440';
 const BLUSH = '#ffb0b8';
 
 const sphere = new THREE.SphereGeometry(1, 20, 14);
+/** Bản ít mặt cho chi tiết nhỏ (mắt, nơ, chân...), nhìn không khác mà nhẹ máy hơn nhiều. */
+const smallSphere = new THREE.SphereGeometry(1, 10, 7);
 
-function part(geometry: THREE.BufferGeometry, color: string, position: Vec3, scale: Vec3 = [1, 1, 1], rotation: Vec3 = [0, 0, 0]) {
+export function part(geometry: THREE.BufferGeometry, color: string, position: Vec3, scale: Vec3 = [1, 1, 1], rotation: Vec3 = [0, 0, 0]) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   g.applyMatrix4(
     new THREE.Matrix4().compose(
@@ -28,8 +30,11 @@ function part(geometry: THREE.BufferGeometry, color: string, position: Vec3, sca
   return g;
 }
 
-const ball = (color: string, position: Vec3, scale: Vec3 | number, rotation?: Vec3) =>
-  part(sphere, color, position, typeof scale === 'number' ? [scale, scale, scale] : scale, rotation);
+export const ball = (color: string, position: Vec3, scale: Vec3 | number, rotation?: Vec3) =>
+  part(
+    (typeof scale === 'number' ? scale : Math.max(...scale)) < 0.24 ? smallSphere : sphere,
+    color, position, typeof scale === 'number' ? [scale, scale, scale] : scale, rotation
+  );
 
 export const vertexColorMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
